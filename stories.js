@@ -1,0 +1,100 @@
+/* =====================================================
+   REKH — ARTIFACT AND STORY CONTENT
+
+   Everything a visitor sees or hears for this artifact
+   lives here, so new text, audio or video can be
+   swapped in without touching the layout or logic.
+
+   Each hotspot has its own story layer:
+     title, subtitle, description (also the captions),
+     audio  — narration file, played only from the player
+     visual — { type: "image" | "video", src, poster }
+              Videos are always muted and loop silently.
+
+   To replace a video later, drop the new file into
+   assets/videos/ and change its "src" (and "poster")
+   below. Keep videos short (5–10 s), H.264 MP4, about
+   480–720 px wide, without an audio track.
+===================================================== */
+
+window.RekhArtifact = {
+
+  id: "shri-vishnu",
+
+  name: "Shri Vishnu",
+
+  origin: "South India, 17th Century A.D.",
+
+  museum: "Raja Dinkar Kelkar Museum",
+
+  thumbnail: "assets/images/Vishnu_Artifact.png",
+
+  /* The order here is the order stories are counted
+     and listed. */
+
+  hotspots: {
+
+    hotspot1: {
+
+      title: "THE CROWN & FACE",
+
+      subtitle: "The divine presence of Vishnu",
+
+      description:
+        "The calm face and elaborate crown give Vishnu a composed, authoritative presence. In sacred sculpture, such details communicate the deity's divine and royal character.",
+
+      audio: "assets/images/Audio1.mp3",
+
+      visual: {
+        type: "image",
+        src: "assets/images/Artifact_GIF.gif",
+        alt: "Close-up of the deity's face and crown"
+      }
+
+    },
+
+
+    hotspot2: {
+
+      title: "THE HAND & ITS SYMBOLISM",
+
+      subtitle: "Symbols of power and protection",
+
+      description:
+        "The objects held in Vishnu's hands are symbols of his divine power. His attributes, traditionally including the conch and discus, represent the preservation of cosmic order and the protection of the universe.",
+
+      audio: "assets/audio/Audio2_Hand.mp3",
+
+      visual: {
+        type: "video",
+        src: "assets/videos/Story2_Hand.mp4",
+        poster: "assets/videos/Story2_Hand_poster.jpg",
+        alt: "Close-up of the deity's hands and the attributes they hold"
+      }
+
+    },
+
+
+    hotspot3: {
+
+      title: "THE ORNAMENTAL ARCH",
+
+      subtitle: "Framing the divine figure",
+
+      description:
+        "The intricately carved arch surrounding Vishnu creates a sacred frame around the deity. Its layered patterns and decorative details draw attention towards the central figure, adding depth and grandeur to the sculpture.",
+
+      audio: "assets/audio/Audio3_Arch.mp3",
+
+      visual: {
+        type: "video",
+        src: "assets/videos/Story3_Arch.mp4",
+        poster: "assets/videos/Story3_Arch_poster.jpg",
+        alt: "Close-up of the carved arch and its patterns"
+      }
+
+    }
+
+  }
+
+};

@@ -133,6 +133,14 @@
     Continue on Web
   </button>
 
+  <button
+    type="button"
+    class="text-link welcome-journey-link"
+    onclick="RekhJourneyUI.openLibrary()"
+  >
+    My Museum Journey
+  </button>
+
 </section>
 
 
@@ -1156,6 +1164,85 @@
 
 
   <!-- ===================================================
+       EXPLORATION PROGRESS (while exploring)
+       Becomes a button once all stories are explored,
+       to reopen the save options.
+  ==================================================== -->
+
+  <button
+    type="button"
+    id="exploreProgress"
+    class="explore-progress"
+    onclick="RekhJourneyUI.openCompletion()"
+    disabled
+    aria-live="polite"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg>
+    <span class="explore-progress-count">0/3 Explored</span>
+  </button>
+
+
+
+  <!-- ===================================================
+       COMPLETION SHEET
+  ==================================================== -->
+
+  <div
+    id="completionOverlay"
+    class="sheet-overlay completion-overlay"
+    aria-hidden="true"
+  >
+
+    <div
+      class="sheet-card completion-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="completionTitle"
+    >
+
+      <div class="drag-handle"></div>
+
+      <div class="completion-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8.5"/></svg>
+      </div>
+
+      <h2 id="completionTitle">
+        You've explored the artifact!
+      </h2>
+
+      <p>
+        You've discovered all three stories hidden within this artifact.
+      </p>
+
+      <button
+        type="button"
+        id="saveJourneyButton"
+        class="completion-save"
+        onclick="RekhJourneyUI.saveJourney()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9v16l-4.5-3.5L6 20z"/><path d="M18 3v6M15 6h6"/></svg>
+        <span>Save to My Museum Journey</span>
+      </button>
+
+      <button
+        type="button"
+        class="completion-back"
+        onclick="RekhJourneyUI.closeCompletion()"
+      >
+        Go back to exploring
+      </button>
+
+      <p class="completion-note">
+        Saved on this device only
+      </p>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- ===================================================
        INVISIBLE TAP LAYER
 
        Kept only for compatibility.
@@ -1236,12 +1323,26 @@
       class="story-visual"
     >
 
+      <!-- Each story sets its own visual (stories.js).
+           Nothing loads until a story opens. -->
+
       <img
         id="storyAnimation"
         class="story-animation"
-        src="assets/images/Artifact_GIF.gif"
-        alt="Animation showing the artifact detail"
+        alt=""
       >
+
+      <video
+        id="storyVideo"
+        class="story-animation story-video"
+        muted
+        loop
+        playsinline
+        webkit-playsinline
+        disablepictureinpicture
+        preload="none"
+        hidden
+      ></video>
 
     </div>
 
@@ -1399,10 +1500,11 @@
        STORY AUDIO
   ==================================================== -->
 
+  <!-- Each story sets its own narration (stories.js) -->
+
   <audio
     id="storyAudio"
-    src="assets/images/Audio1.mp3"
-    preload="metadata"
+    preload="none"
   ></audio>
 
 
@@ -1411,8 +1513,91 @@
 
 
 <!-- =====================================================
+     MY MUSEUM JOURNEY (LIBRARY)
+     Saved artifacts, stored on this device only.
+===================================================== -->
+
+<section
+  id="library"
+  class="screen library-screen"
+>
+
+  <div class="library-top">
+
+    <button
+      type="button"
+      class="top-back"
+      onclick="showScreen('welcome')"
+      aria-label="Back"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+
+    <h1>Rekh</h1>
+
+    <span class="library-top-spacer"></span>
+
+  </div>
+
+
+  <div class="library-header">
+
+    <img
+      src="assets/images/Vishnu_Artifact.png"
+      alt=""
+    >
+
+    <div>
+      <h2>Your Museum Journey</h2>
+      <p>Revisit what you explored</p>
+    </div>
+
+  </div>
+
+
+  <p
+    id="journeyToast"
+    class="journey-toast"
+    role="status"
+    aria-live="polite"
+  ></p>
+
+
+  <div
+    id="journeyList"
+    class="journey-list"
+  ></div>
+
+
+  <p
+    id="journeyEmpty"
+    class="journey-empty"
+  >
+    No saved artifacts yet. Explore all the stories of an artifact to save it here.
+  </p>
+
+
+  <button
+    type="button"
+    class="library-explore"
+    onclick="continueSetup()"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+    Go back to Exploring
+  </button>
+
+</section>
+
+
+
+<!-- =====================================================
      JAVASCRIPT
 ===================================================== -->
+
+<script
+  src="stories.js">
+</script>
+
 
 <script
   src="script.js">
@@ -1424,6 +1609,10 @@
 
 <script
   src="guide.js">
+</script>
+
+<script
+  src="journey.js">
 </script>
 
 

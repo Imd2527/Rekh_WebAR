@@ -406,6 +406,13 @@ function setTitlePillVisible(isVisible) {
     pill.classList.toggle("visible", isVisible);
   }
 
+
+  /* The exploration progress pill sits with the title */
+
+  if (window.RekhJourneyUI) {
+    RekhJourneyUI.setProgressVisible(isVisible);
+  }
+
 }
 
 
@@ -685,9 +692,42 @@ function showAllHotspots() {
         "hotspot"
       );
 
+      updateHotspotAppearance(id);
+
     }
 
   });
+
+}
+
+
+/* =====================================================
+   EXPLORED / UNEXPLORED LOOK
+   Explored hotspots use the existing
+   "Hotspot Selected" image (green with a cyan ring).
+===================================================== */
+
+function updateHotspotAppearance(id) {
+
+  const hotspot =
+    document.getElementById(id);
+
+  if (!hotspot || typeof RekhProgress === "undefined") {
+    return;
+  }
+
+  const explored =
+    RekhProgress.has(id);
+
+  const wanted =
+    explored ? HOTSPOT_EXPLORED_IMAGE : HOTSPOT_IMAGE;
+
+  if (hotspot.getAttribute("src") !== wanted) {
+    hotspot.setAttribute("src", wanted);
+  }
+
+  hotspot.dataset.explored =
+    explored ? "true" : "false";
 
 }
 
@@ -723,52 +763,15 @@ function hideAllHotspots() {
 
 /* =====================================================
    HOTSPOT DATA
+   Story content and media for each hotspot is set in
+   stories.js (window.RekhArtifact.hotspots).
 ===================================================== */
 
-const hotspotData = {
+const hotspotData =
+  (window.RekhArtifact && window.RekhArtifact.hotspots) || {};
 
-  hotspot1: {
-
-    title:
-      "THE CROWN & FACE",
-
-    subtitle:
-      "The divine presence of Vishnu",
-
-    description:
-      "The calm face and elaborate crown give Vishnu a composed, authoritative presence. In sacred sculpture, such details communicate the deity's divine and royal character."
-
-  },
-
-
-  hotspot2: {
-
-    title:
-      "THE RIGHT HAND",
-
-    subtitle:
-      "Symbols of power and protection",
-
-    description:
-      "The position and attributes held by Vishnu's hands help communicate his divine role and his association with protection, preservation and cosmic order."
-
-  },
-
-
-  hotspot3: {
-
-    title:
-      "THE ORNAMENTAL ARCH",
-
-    subtitle:
-      "Framing the divine figure",
-
-    description:
-      "The elaborate arch surrounding Vishnu creates a visual frame around the deity and adds depth and richness to the sculpture."
-
-  }
-
-};
+const HOTSPOT_IMAGE = "assets/images/Hotspot.png";
+const HOTSPOT_EXPLORED_IMAGE = "assets/images/Hotspot%20Selected.png";
 
 
 /* =====================================================
@@ -1003,9 +1006,118 @@ function openHotspotStory(id) {
   }
 
 
-  /* Reset audio */
+  /* Stop whatever story media was playing, then load
+     only this story's audio and visual */
 
-  prepareStoryAudio();
+  stopStoryMedia();
+
+  loadStoryVisual(data.visual);
+
+  prepareStoryAudio(data.audio);
+
+
+  /* Count this hotspot as explored (only once) */
+
+  if (typeof RekhProgress !== "undefined") {
+
+    RekhProgress.mark(id);
+
+    updateHotspotAppearance(id);
+
+    if (window.RekhJourneyUI) {
+      RekhJourneyUI.renderProgress();
+    }
+
+  }
+
+}
+
+
+/* =====================================================
+   STORY VISUAL (GIF IMAGE OR MUTED VIDEO)
+   Media is only loaded when its story opens, and is
+   unloaded again when the story closes.
+===================================================== */
+
+function loadStoryVisual(visual) {
+
+  const image =
+    document.getElementById("storyAnimation");
+
+  const video =
+    document.getElementById("storyVideo");
+
+  if (!visual || !image || !video) {
+    return;
+  }
+
+  if (visual.type === "video") {
+
+    image.hidden = true;
+    image.removeAttribute("src");
+
+    video.hidden = false;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute("aria-label", visual.alt || "");
+
+    if (visual.poster) {
+      video.poster = visual.poster;
+    } else {
+      video.removeAttribute("poster");
+    }
+
+    video.src = visual.src;
+    video.load();
+
+    const playing = video.play();
+
+    if (playing && playing.catch) {
+      playing.catch(() => {
+        /* Autoplay refused (e.g. low-power mode):
+           the poster frame stays visible. */
+      });
+    }
+
+  } else {
+
+    unloadStoryVideo();
+
+    image.hidden = false;
+    image.alt = visual.alt || "";
+    image.src = visual.src;
+
+  }
+
+}
+
+
+function unloadStoryVideo() {
+
+  const video =
+    document.getElementById("storyVideo");
+
+  if (!video) {
+    return;
+  }
+
+  video.pause();
+
+  if (video.getAttribute("src")) {
+    video.removeAttribute("src");
+    video.load();
+  }
+
+  video.hidden = true;
+
+}
+
+
+function stopStoryMedia() {
+
+  stopStoryAudio();
+
+  unloadStoryVideo();
 
 }
 
@@ -1018,7 +1130,7 @@ function closeHotspot() {
 
   triggerHaptic(20);
 
-  stopStoryAudio();
+  stopStoryMedia();
 
 
   const hotspotInfo =
@@ -1059,9 +1171,44 @@ function closeHotspot() {
 
     showAllHotspots();
 
+    /* After the last unexplored story, show the
+       completion sheet once per visit */
+
+    if (
+      typeof RekhProgress !== "undefined" &&
+      RekhProgress.isComplete() &&
+      !completionShown &&
+      window.RekhJourneyUI
+    ) {
+
+      completionShown = true;
+
+      try {
+        sessionStorage.setItem(
+          "rekh:completionShown:" + RekhArtifact.id,
+          "1"
+        );
+      } catch (error) {}
+
+      RekhJourneyUI.openCompletion();
+
+    }
+
   }
 
 }
+
+
+let completionShown = (() => {
+  try {
+    return !!sessionStorage.getItem(
+      "rekh:completionShown:" +
+      (window.RekhArtifact ? RekhArtifact.id : "")
+    );
+  } catch (error) {
+    return false;
+  }
+})();
 
 
 /* =====================================================
@@ -1091,7 +1238,7 @@ function getStoryAudio() {
    PREPARE AUDIO
 ===================================================== */
 
-function prepareStoryAudio() {
+function prepareStoryAudio(src) {
 
   const audio =
     getStoryAudio();
@@ -1106,7 +1253,28 @@ function prepareStoryAudio() {
 
   audio.pause();
 
-  audio.currentTime = 0;
+
+  /* Each story has its own narration. Load it only
+     when that story opens. */
+
+  if (src && audio.getAttribute("src") !== src) {
+
+    audio.src = src;
+    audio.preload = "metadata";
+    audio.load();
+
+    const durationLabel =
+      document.getElementById("audioDuration");
+
+    if (durationLabel) {
+      durationLabel.textContent = "00:00";
+    }
+
+  } else if (audio.readyState >= 1) {
+
+    audio.currentTime = 0;
+
+  }
 
 
   const playButton =
@@ -1510,7 +1678,11 @@ function hideVRButton() {
 
 function exitAR() {
 
-  stopStoryAudio();
+  stopStoryMedia();
+
+  if (window.RekhJourneyUI) {
+    RekhJourneyUI.closeCompletion();
+  }
 
   hotspotMode = false;
 

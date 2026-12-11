@@ -3301,6 +3301,446 @@ svg {
 
 
 /* =====================================================
+   STORY LAYERS, PROGRESS, COMPLETION, MUSEUM JOURNEY
+===================================================== */
+
+/* ---------- Story visual (GIF or muted video) ---------- */
+
+.story-visual {
+  background: var(--surface-deep);
+}
+
+.story-animation[hidden],
+.story-video[hidden] {
+  display: none !important;
+}
+
+.story-video {
+  object-fit: cover;
+  background: var(--surface-deep);
+}
+
+
+/* ---------- Exploration progress pill ---------- */
+
+#exploreProgress {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  z-index: 1000;
+
+  transform: translateX(-50%);
+
+  min-width: 0;
+  padding: 6px 13px 6px 10px;
+
+  border: 1px solid rgba(216, 200, 94, 0.45);
+  border-radius: 999px;
+
+  background: rgba(36, 20, 4, 0.82);
+  color: var(--cream);
+  box-shadow: none;
+
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+
+  display: none;
+  align-items: center;
+  gap: 6px;
+
+  pointer-events: none;
+}
+
+#exploreProgress.visible {
+  display: inline-flex;
+}
+
+#exploreProgress svg {
+  font-size: 14px;
+  color: var(--gold);
+}
+
+#exploreProgress.complete {
+  border-color: var(--gold);
+  background: rgba(36, 20, 4, 0.92);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#exploreProgress:disabled {
+  opacity: 1;
+}
+
+#exploreProgress:focus-visible {
+  outline: 2px solid var(--peach);
+  outline-offset: 2px;
+}
+
+
+/* ---------- Completion sheet ---------- */
+
+.completion-overlay {
+  align-items: center;
+  padding: 20px;
+  z-index: 3500;
+}
+
+.completion-card {
+  width: min(100%, 400px);
+  padding: 12px 26px 22px;
+
+  border: 1px solid rgba(255, 220, 187, 0.18);
+  border-radius: 24px;
+
+  background: rgba(58, 38, 16, 0.96);
+
+  text-align: center;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.completion-card .drag-handle {
+  margin: 0 auto 18px;
+}
+
+.completion-check {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+
+  border-radius: 50%;
+
+  background: var(--gold);
+  color: var(--ink);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.completion-check svg {
+  font-size: 26px;
+  stroke-width: 2.6;
+}
+
+.completion-card h2 {
+  margin: 0 0 10px;
+
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+
+  color: var(--peach);
+}
+
+.completion-card > p {
+  margin: 0 0 26px;
+
+  font-size: 16px;
+  line-height: 1.5;
+
+  color: var(--cream-soft);
+}
+
+.completion-save,
+.completion-back {
+  width: 100%;
+  min-height: 54px;
+  padding: 14px 18px;
+
+  border-radius: 12px;
+
+  font-family: var(--font);
+  font-size: 17px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  cursor: pointer;
+}
+
+.completion-save {
+  border: none;
+  background: var(--peach);
+  color: var(--peach-ink);
+  font-weight: 600;
+}
+
+.completion-save svg {
+  font-size: 20px;
+}
+
+.completion-back {
+  margin-top: 14px;
+
+  border: 1px solid rgba(255, 220, 187, 0.55);
+  background: transparent;
+  color: var(--cream);
+  font-weight: 500;
+}
+
+.completion-note {
+  margin: 18px 0 0;
+
+  font-family: var(--mono);
+  font-size: 12px;
+
+  color: var(--cream-muted);
+}
+
+
+/* ---------- Welcome link to the library ---------- */
+
+#welcome .welcome-journey-link {
+  margin-top: 18px;
+}
+
+
+/* ---------- My Museum Journey ---------- */
+
+#library {
+  justify-content: flex-start;
+  align-items: stretch;
+
+  padding: 22px 22px 28px;
+
+  overflow-y: auto;
+
+  text-align: left;
+}
+
+.library-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 26px;
+}
+
+.library-top .top-back {
+  position: static;
+  flex: 0 0 auto;
+}
+
+.library-top h1 {
+  margin: 0;
+
+  font-size: 38px;
+  font-weight: 700;
+
+  color: var(--cream);
+}
+
+.library-top-spacer {
+  width: 44px;
+}
+
+.library-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  margin-bottom: 22px;
+}
+
+.library-header img {
+  width: 58px;
+  height: 58px;
+
+  flex: 0 0 auto;
+
+  border: 1px solid var(--gold-line);
+  border-radius: 50%;
+
+  object-fit: cover;
+}
+
+.library-header h2 {
+  margin: 0 0 4px;
+
+  font-size: 22px;
+  font-weight: 600;
+
+  color: var(--peach);
+}
+
+.library-header p {
+  margin: 0;
+
+  font-size: 16px;
+
+  color: var(--cream-soft);
+}
+
+.journey-toast {
+  display: none;
+
+  margin: 0 0 16px;
+  padding: 12px 16px;
+
+  border: 1px solid var(--gold-line);
+  border-radius: 14px;
+
+  background: rgba(216, 200, 94, 0.12);
+  color: var(--cream);
+
+  font-size: 14px;
+}
+
+.journey-toast.visible {
+  display: block;
+}
+
+.journey-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.journey-group {
+  padding: 18px;
+
+  border: 1px solid rgba(255, 220, 187, 0.14);
+  border-radius: 22px;
+
+  background: rgba(84, 60, 32, 0.55);
+}
+
+.journey-group h3 {
+  margin: 0 0 14px;
+  padding-bottom: 12px;
+
+  border-bottom: 1px solid rgba(255, 220, 187, 0.14);
+
+  font-size: 18px;
+  font-weight: 500;
+
+  color: var(--peach);
+}
+
+.journey-card {
+  display: flex;
+  gap: 14px;
+
+  padding: 14px;
+
+  border-radius: 16px;
+
+  background: rgba(36, 20, 4, 0.55);
+}
+
+.journey-thumb {
+  width: 86px;
+  height: 104px;
+
+  flex: 0 0 auto;
+
+  border-radius: 10px;
+
+  object-fit: cover;
+}
+
+.journey-body {
+  min-width: 0;
+  flex: 1;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.journey-body h4 {
+  margin: 0;
+
+  font-size: 18px;
+  font-weight: 600;
+
+  color: var(--peach);
+}
+
+.journey-origin {
+  margin: 0;
+
+  font-size: 12px;
+
+  color: var(--cream-muted);
+}
+
+.journey-meta,
+.journey-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+
+  font-family: var(--mono);
+  font-size: 12px;
+
+  color: var(--cream-soft);
+}
+
+.journey-guide-dot {
+  width: 12px;
+  height: 12px;
+
+  border-radius: 50%;
+
+  background: var(--cream-muted);
+}
+
+.journey-revisit {
+  margin-top: 6px;
+  padding: 10px 22px;
+
+  border: 1px solid rgba(255, 220, 187, 0.3);
+  border-radius: 999px;
+
+  background: rgba(110, 80, 50, 0.55);
+  color: var(--cream);
+
+  font-family: var(--mono);
+  font-size: 15px;
+
+  cursor: pointer;
+}
+
+.journey-empty {
+  margin: 6px 0 0;
+  padding: 22px;
+
+  border: 1px dashed rgba(255, 220, 187, 0.25);
+  border-radius: 18px;
+
+  color: var(--cream-soft);
+
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.journey-empty[hidden] {
+  display: none;
+}
+
+#library > .library-explore {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.journey-list:not(:empty),
+.journey-empty {
+  margin-bottom: 28px;
+}
+
+/* =====================================================
    END
 ===================================================== */
 
