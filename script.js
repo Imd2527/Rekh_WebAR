@@ -781,6 +781,8 @@ const HOTSPOT_EXPLORED_IMAGE = "assets/images/Hotspot%20Selected.png";
 
 let hotspotListenersAttached = false;
 
+let guideTravelling = false;
+
 function setupHotspotListeners() {
 
   if (hotspotListenersAttached) {
@@ -827,9 +829,39 @@ function setupHotspotListeners() {
         id
       );
 
+      /* Ignore taps while the guide is on its way */
+
+      if (guideTravelling) {
+        return;
+      }
+
       triggerHaptic(30);
 
-      openHotspotStory(id);
+      /* The Warli guide walks to the hotspot first; the
+         story opens when it arrives. */
+
+      if (
+        typeof RekhGuide !== "undefined" &&
+        RekhGuide.isReady
+      ) {
+
+        guideTravelling = true;
+
+        RekhGuide.walkTo(id).then(() => {
+
+          guideTravelling = false;
+
+          if (hotspotMode) {
+            openHotspotStory(id);
+          }
+
+        });
+
+      } else {
+
+        openHotspotStory(id);
+
+      }
 
     };
 
@@ -1679,6 +1711,12 @@ function hideVRButton() {
 function exitAR() {
 
   stopStoryMedia();
+
+  guideTravelling = false;
+
+  if (typeof RekhGuide !== "undefined") {
+    RekhGuide.reset();
+  }
 
   if (window.RekhJourneyUI) {
     RekhJourneyUI.closeCompletion();

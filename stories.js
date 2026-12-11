@@ -29,6 +29,46 @@ window.RekhArtifact = {
 
   thumbnail: "assets/images/Vishnu_Artifact.png",
 
+  /* Warli guide in AR. Positions are in target units:
+     the target image is 1 unit wide, centred on 0,
+     x to the right, y up (top edge y = +0.636).
+     Each position is where the guide's feet stand.
+
+     The guide walks sideways and climbs up or down
+     along the "rail" (a vertical line beside the
+     artifact) to reach a hotspot's "stand" point.
+     A hotspot can instead list its own "via" points to
+     follow a custom path. */
+
+  guide: {
+
+    height: 0.28,
+
+    /* Starts on the plinth, to the right of the deity's
+       feet. Everything stays inside the artifact's
+       outline, so the guide is on screen even when the
+       visitor fills the screen with the artifact. */
+    home: { x: 0.30, y: -0.46 },
+
+    rail: 0.36,
+
+    /* Travel speed in target units per second, and the
+       longest a single journey may take */
+    speed: 0.55,
+    maxSeconds: 2.2,
+
+    stops: {
+      /* Beside the crown, on the right */
+      hotspot1: { stand: { x: 0.13, y: 0.22 } },
+      /* Just below the hand */
+      hotspot2: { stand: { x: 0.25, y: -0.33 } },
+      /* Just below the arch point, reaching up */
+      hotspot3: { stand: { x: 0.36, y: -0.03 } }
+    }
+
+  },
+
+
   /* The order here is the order stories are counted
      and listed. */
 

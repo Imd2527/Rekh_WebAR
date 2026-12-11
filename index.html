@@ -897,17 +897,26 @@
            guide.js; position and size are set there too.
       ================================================== -->
 
-      <a-plane
-        id="warliGuideAR"
-        visible="false"
-        material="
-          shader: flat;
-          transparent: true;
-          alphaTest: 0.02;
-          depthTest: false;
-          side: double;
-        "
-      ></a-plane>
+      <!-- Warli guide: the rig stands at the guide's
+           feet and moves between hotspots (guide.js);
+           the plane holds the original illustration -->
+
+      <a-entity id="warliGuideRig">
+
+        <a-plane
+          id="warliGuideAR"
+          visible="false"
+          material="
+            shader: flat;
+            transparent: true;
+            alphaTest: 0.02;
+            depthTest: false;
+            depthWrite: false;
+            side: double;
+          "
+        ></a-plane>
+
+      </a-entity>
 
 
       <!-- =================================================

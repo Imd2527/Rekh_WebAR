@@ -2,43 +2,67 @@
    WARLI GUIDE IN AR
 
    Shows the visitor's Warli guide beside the tracked
-   artifact. The guide is the original illustration
-   (assets/images/WarliGuide.png); the colour chosen on
-   "Choose Your Presence" is drawn as a glow around its
-   outline, exactly as on that screen.
+   artifact, and walks or climbs it to a hotspot before
+   that hotspot's story opens.
 
-   The guide is an A-Frame plane inside the MindAR
-   target (#vishnuTarget), so it is anchored to the
-   artifact: MindAR shows it when the artifact is found
-   and hides it when the artifact is lost.
+   - The illustration is the original
+     assets/images/WarliGuide.png, unchanged. The colour
+     chosen on "Choose Your Presence" is drawn as an
+     outline and glow around it.
+   - The guide lives inside the MindAR target
+     (#vishnuTarget), so it is anchored to the artifact:
+     MindAR shows it when the artifact is found and hides
+     it when the artifact is lost.
+   - Positions and paths come from
+     RekhArtifact.guide in stories.js.
+
+   Add ?debug to the page address to show a small
+   status panel for checking the guide on a phone.
 ===================================================== */
 
 const RekhGuide = (() => {
 
-  /* Where the guide stands, as a point on the target
-     image (u: 0 left to 1 right, v: 0 top to 1 bottom).
-     Beside the deity, in the space between the figure
-     and the right-hand pillar, as in the UI design. */
-  const PLACEMENT = {
-    u: 0.86,
-    footV: 0.72,
-    height: 0.24,          /* target units (target is 1 wide) */
-    surfaceOffset: 0.04    /* just in front of the image */
-  };
-
-  /* Target image size, used to turn u/v into AR units */
-  const TARGET_IMAGE = { width: 584, height: 743 };
-
   const IMAGE_SRC = "assets/images/WarliGuide.png";
 
-  /* Space around the figure for the glow, in pixels of
-     the source image */
+  /* Space around the figure for the outline and glow,
+     in pixels of the source image */
   const GLOW_PAD = 28;
+
+  /* Thickness of the solid coloured outline, in pixels
+     of the source image */
+  const OUTLINE = 4;
+
+  const config = () =>
+    (window.RekhArtifact && window.RekhArtifact.guide) || {
+      height: 0.28,
+      home: { x: 0.4, y: -0.28 },
+      rail: 0.47,
+      speed: 0.55,
+      maxSeconds: 2.2,
+      stops: {}
+    };
+
+  const reduceMotion =
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let image = null;
   let canvas = null;
   let ready = false;
+  let lastError = "";
 
+  /* Where the guide's feet are now (target units) */
+  let feet = null;
+
+  /* Current journey, or null when standing */
+  let journey = null;
+
+  let rafId = 0;
+  let idlePhase = 0;
+  let lastTime = 0;
+
+
+  /* ---------------- Image and colour ---------------- */
 
   function loadImage() {
 
@@ -56,83 +80,137 @@ const RekhGuide = (() => {
   }
 
 
-  /* Draw the guide with a glow in the given colour:
-     several blurred passes for the glow, then the
-     untouched illustration on top. */
+  /* The figure filled with one colour, same shape */
+  function silhouette(colourHex) {
+
+    const c = document.createElement("canvas");
+    c.width = image.width;
+    c.height = image.height;
+
+    const ctx = c.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = colourHex;
+    ctx.fillRect(0, 0, c.width, c.height);
+
+    return c;
+  }
+
+
+  /* Coloured outline + soft glow, then the untouched
+     illustration on top */
   function draw(colourHex) {
 
     const ctx = canvas.getContext("2d");
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    const shape = silhouette(colourHex);
+
+    /* Soft halo */
     ctx.save();
     ctx.shadowColor = colourHex;
-
-    /* Tight passes for a clear coloured outline, wider
-       ones for the soft halo, matching the presence
-       screen's glow */
-    [2, 2, 5, 5, 10, 18].forEach(blur => {
+    [6, 12, 20].forEach(blur => {
       ctx.shadowBlur = blur;
-      ctx.drawImage(image, GLOW_PAD, GLOW_PAD);
+      ctx.drawImage(shape, GLOW_PAD, GLOW_PAD);
     });
-
     ctx.restore();
 
+    /* Solid outline: the coloured shape stamped in a
+       ring around the figure */
+    const steps = 16;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      ctx.drawImage(
+        shape,
+        GLOW_PAD + Math.cos(a) * OUTLINE,
+        GLOW_PAD + Math.sin(a) * OUTLINE
+      );
+    }
+
+    /* Original illustration */
     ctx.drawImage(image, GLOW_PAD, GLOW_PAD);
   }
 
 
-  function applyToEntity() {
+  /* ---------------- Scene set-up ---------------- */
 
-    const entity = document.getElementById("warliGuideAR");
+  function entities() {
+    return {
+      rig: document.getElementById("warliGuideRig"),
+      plane: document.getElementById("warliGuideAR")
+    };
+  }
 
-    if (!entity || !canvas) {
-      return;
+
+  function applyTexture() {
+
+    const { rig, plane } = entities();
+
+    if (!rig || !plane || !canvas) {
+      lastError = "Guide entities not found";
+      return false;
     }
 
-    const aspect = canvas.width / canvas.height;
-    const height = PLACEMENT.height * (canvas.height / image.height);
-    const width = height * aspect;
+    const height = config().height * (canvas.height / image.height);
+    const width = height * (canvas.width / canvas.height);
+    const padY = (GLOW_PAD / image.height) * config().height;
 
-    const imageAspect = TARGET_IMAGE.height / TARGET_IMAGE.width;
+    /* The plane is drawn above the rig, so the rig's
+       position is where the feet stand */
+    plane.setAttribute("width", width);
+    plane.setAttribute("height", height);
+    plane.object3D.position.set(0, height / 2 - padY, 0.04);
 
-    /* Centre of the plane, in target units */
-    const x = PLACEMENT.u - 0.5;
-    const footY = (0.5 - PLACEMENT.footV) * imageAspect;
-    const padY = (GLOW_PAD / image.height) * PLACEMENT.height;
-    const y = footY + height / 2 - padY;
+    const mesh = plane.getObject3D("mesh");
 
-    entity.setAttribute("width", width);
-    entity.setAttribute("height", height);
-    entity.setAttribute("position", `${x} ${y} ${PLACEMENT.surfaceOffset}`);
+    if (!mesh || !mesh.material) {
+      lastError = "Guide mesh not ready";
+      return false;
+    }
 
-    const mesh = entity.getObject3D("mesh");
+    const THREE = AFRAME.THREE;
 
-    if (mesh && mesh.material) {
+    if (!mesh.material.map || mesh.material.map.image !== canvas) {
 
-      const THREE = AFRAME.THREE;
+      const texture = new THREE.CanvasTexture(canvas);
 
-      if (!mesh.material.map || mesh.material.map.image !== canvas) {
-
-        const texture = new THREE.CanvasTexture(canvas);
-
-        if ("colorSpace" in texture) {
-          texture.colorSpace = THREE.SRGBColorSpace;
-        }
-
-        mesh.material.map = texture;
-        mesh.material.needsUpdate = true;
-
-      } else {
-
-        mesh.material.map.needsUpdate = true;
-
+      if ("colorSpace" in texture) {
+        texture.colorSpace = THREE.SRGBColorSpace;
       }
 
-      mesh.renderOrder = 20;
+      mesh.material.map = texture;
+      mesh.material.needsUpdate = true;
+
+    } else {
+
+      mesh.material.map.needsUpdate = true;
+
     }
 
-    entity.setAttribute("visible", true);
+    mesh.renderOrder = 20;
+
+    if (!feet) {
+      feet = { ...config().home };
+    }
+    placeRig(feet.x, feet.y, 0);
+
+    plane.object3D.visible = true;
+    plane.setAttribute("visible", true);
+
+    lastError = "";
+    return true;
+  }
+
+
+  function placeRig(x, y, tilt) {
+
+    const { rig } = entities();
+
+    if (!rig) return;
+
+    rig.object3D.position.set(x, y, 0);
+    rig.object3D.rotation.set(0, 0, tilt || 0);
   }
 
 
@@ -143,15 +221,279 @@ const RekhGuide = (() => {
     }
 
     draw(RekhPresence.get().hex);
-    applyToEntity();
+
+    const { plane } = entities();
+
+    if (plane && plane.hasLoaded) {
+      applyTexture();
+    }
   }
 
 
+  /* ---------------- Movement ---------------- */
+
+  /* The path to a hotspot: along the rail to the stand
+     point, unless the hotspot lists its own via points */
+  function pathTo(id) {
+
+    const c = config();
+    const stop = c.stops[id];
+
+    if (!stop) return null;
+
+    const from = feet ? { ...feet } : { ...c.home };
+    const stand = stop.stand;
+
+    const points = [from];
+
+    if (Array.isArray(stop.via) && stop.via.length) {
+
+      stop.via.forEach(p => points.push({ ...p }));
+
+    } else if (typeof c.rail === "number") {
+
+      if (Math.abs(from.x - c.rail) > 0.005) {
+        points.push({ x: c.rail, y: from.y });
+      }
+      if (Math.abs(from.y - stand.y) > 0.005) {
+        points.push({ x: c.rail, y: stand.y });
+      }
+
+    }
+
+    points.push({ ...stand });
+
+    /* Drop repeated points */
+    const clean = [points[0]];
+    points.slice(1).forEach(p => {
+      const q = clean[clean.length - 1];
+      if (Math.hypot(p.x - q.x, p.y - q.y) > 0.002) clean.push(p);
+    });
+
+    return clean;
+  }
+
+
+  /* Walk (or climb) to a hotspot. Resolves on arrival. */
+  function walkTo(id) {
+
+    const points = pathTo(id);
+
+    if (!ready || !points) {
+      return Promise.resolve();
+    }
+
+    if (journey) {
+      journey.resolve();
+      journey = null;
+    }
+
+    const segments = [];
+    let total = 0;
+
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      segments.push({
+        a, b, length,
+        start: total,
+        climb: Math.abs(b.y - a.y) > Math.abs(b.x - a.x)
+      });
+      total += length;
+    }
+
+    if (total < 0.002 || reduceMotion) {
+      feet = { ...points[points.length - 1] };
+      placeRig(feet.x, feet.y, 0);
+      return Promise.resolve();
+    }
+
+    const c = config();
+    const duration = Math.min(
+      Math.max(total / c.speed, 0.5),
+      c.maxSeconds
+    );
+
+    return new Promise(resolve => {
+      journey = {
+        segments, total, duration,
+        startTime: performance.now(),
+        resolve
+      };
+      startLoop();
+    });
+  }
+
+
+  function stepJourney(now) {
+
+    const j = journey;
+    const t = Math.min((now - j.startTime) / 1000 / j.duration, 1);
+
+    /* Ease in and out over the whole trip */
+    const eased = t < 0.5
+      ? 2 * t * t
+      : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+    const distance = eased * j.total;
+
+    let seg = j.segments[j.segments.length - 1];
+    for (const s of j.segments) {
+      if (distance <= s.start + s.length) { seg = s; break; }
+    }
+
+    const k = seg.length ? (distance - seg.start) / seg.length : 1;
+    const x = seg.a.x + (seg.b.x - seg.a.x) * k;
+    const y = seg.a.y + (seg.b.y - seg.a.y) * k;
+
+    /* Steps: a little bounce and sway when walking,
+       a side-to-side reach when climbing. Strides are
+       tied to distance, so they look the same at any
+       speed. */
+    const stride = distance / 0.045 * Math.PI;
+    const settle = Math.min(1, (1 - t) * 6);   /* calm at arrival */
+
+    let bob, sway, tilt;
+
+    if (seg.climb) {
+      bob = 0;
+      sway = Math.sin(stride) * 0.010 * settle;
+      tilt = Math.sin(stride) * 0.06 * settle;
+    } else {
+      bob = Math.abs(Math.sin(stride)) * 0.014 * settle;
+      sway = 0;
+      tilt = Math.sin(stride) * 0.08 * settle;
+    }
+
+    feet = { x, y };
+    placeRig(x + sway, y + bob, tilt);
+
+    if (t >= 1) {
+      feet = { ...seg.b };
+      placeRig(feet.x, feet.y, 0);
+      const done = j.resolve;
+      journey = null;
+      done();
+    }
+  }
+
+
+  function loop(now) {
+
+    rafId = 0;
+
+    if (journey) {
+
+      stepJourney(now);
+
+    } else if (feet && !reduceMotion) {
+
+      /* Gentle idle sway while standing */
+      const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0;
+      idlePhase += dt * 1.6;
+      placeRig(feet.x, feet.y, Math.sin(idlePhase) * 0.025);
+
+    }
+
+    lastTime = now;
+
+    if (journey || (feet && !reduceMotion)) {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+
+  function startLoop() {
+    if (!rafId) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+
+  /* Back to the start position (when leaving AR) */
+  function reset() {
+
+    if (journey) {
+      journey.resolve();
+      journey = null;
+    }
+
+    feet = { ...config().home };
+    placeRig(feet.x, feet.y, 0);
+  }
+
+
+  /* ---------------- Status (for ?debug) ---------------- */
+
+  function status() {
+
+    const { rig, plane } = entities();
+    const target = document.getElementById("vishnuTarget");
+    const mesh = plane && plane.getObject3D("mesh");
+
+    const out = {
+      imageLoaded: !!image,
+      textureReady: !!(mesh && mesh.material && mesh.material.map),
+      colour: typeof RekhPresence !== "undefined" ? RekhPresence.get().hex : "?",
+      targetFound: !!(target && target.object3D && target.object3D.visible),
+      guideVisible: !!(plane && plane.object3D && plane.object3D.visible),
+      walking: !!journey,
+      feet: feet ? feet.x.toFixed(2) + ", " + feet.y.toFixed(2) : "-",
+      onScreen: "-",
+      error: lastError
+    };
+
+    try {
+      const scene = document.getElementById("mindarScene");
+      if (scene && scene.camera && plane && out.targetFound) {
+        const THREE = AFRAME.THREE;
+        const v = plane.object3D
+          .getWorldPosition(new THREE.Vector3())
+          .project(scene.camera);
+        out.onScreen =
+          Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1
+            ? "yes (" + Math.round((v.x + 1) * 50) + "%, " + Math.round((1 - v.y) * 50) + "%)"
+            : "no";
+      }
+    } catch (error) { /* ignore */ }
+
+    return out;
+  }
+
+
+  function setupDebugPanel() {
+
+    if (!/[?&]debug\b/.test(location.search)) return;
+
+    const panel = document.createElement("pre");
+    panel.id = "guideDebug";
+    panel.style.cssText =
+      "position:fixed;left:8px;bottom:8px;z-index:9999;margin:0;" +
+      "padding:8px 10px;max-width:70vw;border-radius:8px;" +
+      "background:rgba(0,0,0,.72);color:#fff4e8;" +
+      "font:11px/1.35 monospace;pointer-events:none;white-space:pre-wrap";
+    document.body.appendChild(panel);
+
+    setInterval(() => {
+      const s = status();
+      panel.textContent = Object.keys(s)
+        .map(k => k + ": " + s[k])
+        .join("\n");
+    }, 400);
+  }
+
+
+  /* ---------------- Start ---------------- */
+
   async function init() {
+
+    setupDebugPanel();
 
     try {
       image = await loadImage();
     } catch (error) {
+      lastError = error.message;
       console.error(error.message);
       return;
     }
@@ -162,20 +504,30 @@ const RekhGuide = (() => {
 
     ready = true;
 
+    const { plane } = entities();
 
-    const entity = document.getElementById("warliGuideAR");
-
-    if (!entity) {
-      console.error("Warli guide entity not found");
+    if (!plane) {
+      lastError = "Warli guide entity not found";
+      console.error(lastError);
       return;
     }
 
     /* The plane's mesh exists once A-Frame has set the
        entity up. */
-    if (entity.hasLoaded) {
+    if (plane.hasLoaded) {
       refresh();
     } else {
-      entity.addEventListener("loaded", refresh, { once: true });
+      plane.addEventListener("loaded", refresh, { once: true });
+    }
+
+    /* Each time the artifact is found, make sure the
+       guide's texture and colour are in place. */
+    const target = document.getElementById("vishnuTarget");
+    if (target) {
+      target.addEventListener("targetFound", () => {
+        refresh();
+        startLoop();
+      });
     }
 
     /* Keep the AR guide in step with the chosen colour */
@@ -188,6 +540,12 @@ const RekhGuide = (() => {
 
   return {
     refresh,
+    walkTo,
+    reset,
+    status,
+    get isWalking() {
+      return !!journey;
+    },
     get isReady() {
       return ready;
     }
