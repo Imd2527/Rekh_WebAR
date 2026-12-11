@@ -95,6 +95,34 @@ function closeAccessibility() {
 
 
 /* =====================================================
+   HOW IT WORKS SHEET
+===================================================== */
+
+function openHowItWorks() {
+
+  const overlay =
+    document.getElementById("howItWorksOverlay");
+
+  if (overlay) {
+    overlay.classList.add("open");
+  }
+
+}
+
+
+function closeHowItWorks() {
+
+  const overlay =
+    document.getElementById("howItWorksOverlay");
+
+  if (overlay) {
+    overlay.classList.remove("open");
+  }
+
+}
+
+
+/* =====================================================
    ACCESSIBILITY TOGGLES
 ===================================================== */
 
@@ -111,16 +139,12 @@ function toggleSetting(button) {
    HAPTIC
 ===================================================== */
 
+/* Vibrates only when the visitor has haptic feedback on
+   and the browser supports it (see settings.js). */
 function triggerHaptic(duration = 20) {
 
-  if ("vibrate" in navigator) {
-
-    try {
-      navigator.vibrate(duration);
-    } catch (error) {
-      console.log("Haptic feedback unavailable");
-    }
-
+  if (window.RekhSettings) {
+    RekhSettings.vibrate(duration);
   }
 
 }
@@ -132,9 +156,14 @@ function triggerHaptic(duration = 20) {
 
 let arStarted = false;
 let hotspotMode = false;
+let targetListenersAttached = false;
 
 
 function continueSetup() {
+
+  if (window.RekhViewer) {
+    RekhViewer.returnStoryCardToAR();
+  }
 
   showScreen("arScreen");
 
@@ -172,6 +201,29 @@ function startAR() {
     if (!mindar) {
       console.error("MindAR system not found");
       return;
+    }
+
+    /* The scene first loads while the AR screen is
+       hidden, so its drawing canvas starts at 0 x 0:
+       nothing in the scene (hotspots, guide) is drawn
+       and taps cannot be matched to hotspots. Resize it
+       now that the screen is visible. */
+
+    resizeARScene();
+
+
+    /* MindAR only announces "targetFound" when the
+       target goes from hidden to seen. A last tracking
+       update can arrive after the camera stops and mark
+       it as seen again, so the artifact would never be
+       recognised after re-entering AR. Start every
+       session with the target hidden. */
+
+    const targetEntity =
+      document.getElementById("vishnuTarget");
+
+    if (targetEntity && targetEntity.object3D) {
+      targetEntity.object3D.visible = false;
     }
 
     try {
@@ -219,10 +271,11 @@ function startAR() {
 
       console.log("CAMERA READY");
 
+      resizeARScene();
+
       showScanning();
 
       setupHotspotListeners();
-      setupHotspotUI();
 
     },
     { once: true }
@@ -260,6 +313,16 @@ function startAR() {
   }
 
 
+  /* Attach tracking listeners only once, so leaving and
+     re-entering AR does not add duplicates. */
+
+  if (targetListenersAttached) {
+    return;
+  }
+
+  targetListenersAttached = true;
+
+
   /* =================================================
      ARTIFACT FOUND
   ================================================= */
@@ -269,6 +332,19 @@ function startAR() {
     () => {
 
       console.log("VISHNU FOUND!");
+
+      /* Ignore late updates after leaving AR */
+
+      if (!arStarted) {
+        return;
+      }
+
+      /* While exploring, the hotspots simply reappear
+         with the artifact; do not go back to the card. */
+
+      if (hotspotMode) {
+        return;
+      }
 
       showArtifactFound();
 
@@ -292,6 +368,50 @@ function startAR() {
 
     }
   );
+
+}
+
+
+/* =====================================================
+   RESIZE AR SCENE
+===================================================== */
+
+function resizeARScene() {
+
+  const scene =
+    document.getElementById("mindarScene");
+
+  if (
+    scene &&
+    scene.hasLoaded &&
+    typeof scene.resize === "function"
+  ) {
+    scene.resize();
+  }
+
+}
+
+
+/* =====================================================
+   ARTIFACT TITLE PILL
+   Shown at the top while exploring, as in the design.
+===================================================== */
+
+function setTitlePillVisible(isVisible) {
+
+  const pill =
+    document.getElementById("artifactTitlePill");
+
+  if (pill) {
+    pill.classList.toggle("visible", isVisible);
+  }
+
+
+  /* The exploration progress pill sits with the title */
+
+  if (window.RekhJourneyUI) {
+    RekhJourneyUI.setProgressVisible(isVisible);
+  }
 
 }
 
@@ -356,6 +476,8 @@ function showScanning() {
   }
 
   hideAllHotspots();
+
+  setTitlePillVisible(false);
 
 }
 
@@ -479,14 +601,15 @@ function enterHotspotMode() {
 
     hotspotUI.style.display = "flex";
 
-    hotspotUI.style.pointerEvents = "auto";
-
   }
 
 
-  /* Show first hotspot */
+  /* Show all three hotspots together, so each one can
+     be tapped */
 
-  showHotspot("hotspot1");
+  showAllHotspots();
+
+  setTitlePillVisible(true);
 
 }
 
@@ -569,9 +692,42 @@ function showAllHotspots() {
         "hotspot"
       );
 
+      updateHotspotAppearance(id);
+
     }
 
   });
+
+}
+
+
+/* =====================================================
+   EXPLORED / UNEXPLORED LOOK
+   Explored hotspots use the existing
+   "Hotspot Selected" image (green with a cyan ring).
+===================================================== */
+
+function updateHotspotAppearance(id) {
+
+  const hotspot =
+    document.getElementById(id);
+
+  if (!hotspot || typeof RekhProgress === "undefined") {
+    return;
+  }
+
+  const explored =
+    RekhProgress.has(id);
+
+  const wanted =
+    explored ? HOTSPOT_EXPLORED_IMAGE : HOTSPOT_IMAGE;
+
+  if (hotspot.getAttribute("src") !== wanted) {
+    hotspot.setAttribute("src", wanted);
+  }
+
+  hotspot.dataset.explored =
+    explored ? "true" : "false";
 
 }
 
@@ -607,52 +763,15 @@ function hideAllHotspots() {
 
 /* =====================================================
    HOTSPOT DATA
+   Story content and media for each hotspot is set in
+   stories.js (window.RekhArtifact.hotspots).
 ===================================================== */
 
-const hotspotData = {
+const hotspotData =
+  (window.RekhArtifact && window.RekhArtifact.hotspots) || {};
 
-  hotspot1: {
-
-    title:
-      "THE CROWN & FACE",
-
-    subtitle:
-      "The divine presence of Vishnu",
-
-    description:
-      "The calm face and elaborate crown give Vishnu a composed, authoritative presence. In sacred sculpture, such details communicate the deity's divine and royal character."
-
-  },
-
-
-  hotspot2: {
-
-    title:
-      "THE RIGHT HAND",
-
-    subtitle:
-      "Symbols of power and protection",
-
-    description:
-      "The position and attributes held by Vishnu's hands help communicate his divine role and his association with protection, preservation and cosmic order."
-
-  },
-
-
-  hotspot3: {
-
-    title:
-      "THE ORNAMENTAL ARCH",
-
-    subtitle:
-      "Framing the divine figure",
-
-    description:
-      "The elaborate arch surrounding Vishnu creates a visual frame around the deity and adds depth and richness to the sculpture."
-
-  }
-
-};
+const HOTSPOT_IMAGE = "assets/images/Hotspot.png";
+const HOTSPOT_EXPLORED_IMAGE = "assets/images/Hotspot%20Selected.png";
 
 
 /* =====================================================
@@ -661,6 +780,8 @@ const hotspotData = {
 ===================================================== */
 
 let hotspotListenersAttached = false;
+
+let guideTravelling = false;
 
 function setupHotspotListeners() {
 
@@ -692,34 +813,66 @@ function setupHotspotListeners() {
         event.stopPropagation();
       }
 
+      /* Only while exploring, and only for a hotspot
+         that is actually shown */
+
+      if (
+        !hotspotMode ||
+        hotspot.getAttribute("visible") === false ||
+        hotspot.getAttribute("visible") === "false"
+      ) {
+        return;
+      }
+
       console.log(
         "HOTSPOT ACTIVATED:",
         id
       );
 
+      /* Ignore taps while the guide is on its way */
+
+      if (guideTravelling) {
+        return;
+      }
+
       triggerHaptic(30);
 
-      openHotspotStory(id);
+      /* The Warli guide walks to the hotspot first; the
+         story opens when it arrives. */
+
+      if (
+        typeof RekhGuide !== "undefined" &&
+        RekhGuide.isReady
+      ) {
+
+        guideTravelling = true;
+
+        RekhGuide.walkTo(id).then(() => {
+
+          guideTravelling = false;
+
+          if (hotspotMode) {
+            openHotspotStory(id);
+          }
+
+        });
+
+      } else {
+
+        openHotspotStory(id);
+
+      }
 
     };
 
 
-    /* Desktop */
+    /* A-Frame's cursor turns both mouse clicks and
+       screen taps on the canvas into "click" events on
+       the hotspot entity. */
 
     hotspot.addEventListener(
       "click",
       activateHotspot
-    );
-
-
-    /* Mobile */
-
-    hotspot.addEventListener(
-      "touchend",
-      activateHotspot,
-      {
-        passive: false
-      }
     );
 
   });
@@ -731,67 +884,11 @@ function setupHotspotListeners() {
 
 
 /* =====================================================
-   TAP "HOTSPOT TO EXPLORE" UI
+   "TAP A HOTSPOT TO EXPLORE" HINT
+   The hint is an instruction only. It has no tap
+   handler, and CSS lets taps pass through it to the
+   camera view, so it never opens a story itself.
 ===================================================== */
-
-let hotspotUIListenerAttached = false;
-
-function setupHotspotUI() {
-
-  if (hotspotUIListenerAttached) {
-    return;
-  }
-
-  const hotspotUI =
-    document.getElementById("hotspotUI");
-
-  if (!hotspotUI) {
-    return;
-  }
-
-
-  hotspotUI.style.pointerEvents =
-    "auto";
-
-
-  const activateInstruction = event => {
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (!hotspotMode) {
-      return;
-    }
-
-    console.log(
-      "TAP A HOTSPOT TO EXPLORE"
-    );
-
-    triggerHaptic(25);
-
-    openHotspotStory("hotspot1");
-
-  };
-
-
-  hotspotUI.addEventListener(
-    "click",
-    activateInstruction
-  );
-
-
-  hotspotUI.addEventListener(
-    "touchend",
-    activateInstruction,
-    {
-      passive: false
-    }
-  );
-
-
-  hotspotUIListenerAttached = true;
-
-}
 
 
 /* =====================================================
@@ -804,6 +901,36 @@ function openHotspotStory(id) {
     "OPENING STORY:",
     id
   );
+
+  showStoryCard(id);
+
+  triggerHaptic(15);
+
+
+  /* Count this hotspot as explored (only once) */
+
+  if (typeof RekhProgress !== "undefined") {
+
+    RekhProgress.mark(id);
+
+    updateHotspotAppearance(id);
+
+    if (window.RekhJourneyUI) {
+      RekhJourneyUI.renderProgress();
+    }
+
+  }
+
+}
+
+
+/* =====================================================
+   SHOW A STORY CARD
+   Fills and opens the story card with one story's
+   text and media. Used in AR and in the 3D viewer.
+===================================================== */
+
+function showStoryCard(id) {
 
 
   const data =
@@ -869,6 +996,12 @@ function openHotspotStory(id) {
   if (description) {
     description.textContent =
       data.description;
+
+    /* Captions follow the narration sentence by sentence
+       (see story-a11y.js) */
+    if (window.RekhStoryA11y) {
+      RekhStoryA11y.setStory(id, data);
+    }
   }
 
 
@@ -941,9 +1074,103 @@ function openHotspotStory(id) {
   }
 
 
-  /* Reset audio */
+  /* Stop whatever story media was playing, then load
+     only this story's audio and visual */
 
-  prepareStoryAudio();
+  stopStoryMedia();
+
+  loadStoryVisual(data.visual);
+
+  prepareStoryAudio(data.audio);
+
+}
+
+
+/* =====================================================
+   STORY VISUAL (GIF IMAGE OR MUTED VIDEO)
+   Media is only loaded when its story opens, and is
+   unloaded again when the story closes.
+===================================================== */
+
+function loadStoryVisual(visual) {
+
+  const image =
+    document.getElementById("storyAnimation");
+
+  const video =
+    document.getElementById("storyVideo");
+
+  if (!visual || !image || !video) {
+    return;
+  }
+
+  if (visual.type === "video") {
+
+    image.hidden = true;
+    image.removeAttribute("src");
+
+    video.hidden = false;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute("aria-label", visual.alt || "");
+
+    if (visual.poster) {
+      video.poster = visual.poster;
+    } else {
+      video.removeAttribute("poster");
+    }
+
+    video.src = visual.src;
+    video.load();
+
+    const playing = video.play();
+
+    if (playing && playing.catch) {
+      playing.catch(() => {
+        /* Autoplay refused (e.g. low-power mode):
+           the poster frame stays visible. */
+      });
+    }
+
+  } else {
+
+    unloadStoryVideo();
+
+    image.hidden = false;
+    image.alt = visual.alt || "";
+    image.src = visual.src;
+
+  }
+
+}
+
+
+function unloadStoryVideo() {
+
+  const video =
+    document.getElementById("storyVideo");
+
+  if (!video) {
+    return;
+  }
+
+  video.pause();
+
+  if (video.getAttribute("src")) {
+    video.removeAttribute("src");
+    video.load();
+  }
+
+  video.hidden = true;
+
+}
+
+
+function stopStoryMedia() {
+
+  stopStoryAudio();
+
+  unloadStoryVideo();
 
 }
 
@@ -956,7 +1183,7 @@ function closeHotspot() {
 
   triggerHaptic(20);
 
-  stopStoryAudio();
+  stopStoryMedia();
 
 
   const hotspotInfo =
@@ -993,16 +1220,48 @@ function closeHotspot() {
       hotspotUI.style.display =
         "flex";
 
-      hotspotUI.style.pointerEvents =
-        "auto";
-
     }
 
     showAllHotspots();
 
+    /* After the last unexplored story, show the
+       completion sheet once per visit */
+
+    if (
+      typeof RekhProgress !== "undefined" &&
+      RekhProgress.isComplete() &&
+      !completionShown &&
+      window.RekhJourneyUI
+    ) {
+
+      completionShown = true;
+
+      try {
+        sessionStorage.setItem(
+          "rekh:completionShown:" + RekhArtifact.id,
+          "1"
+        );
+      } catch (error) {}
+
+      RekhJourneyUI.openCompletion();
+
+    }
+
   }
 
 }
+
+
+let completionShown = (() => {
+  try {
+    return !!sessionStorage.getItem(
+      "rekh:completionShown:" +
+      (window.RekhArtifact ? RekhArtifact.id : "")
+    );
+  } catch (error) {
+    return false;
+  }
+})();
 
 
 /* =====================================================
@@ -1032,7 +1291,7 @@ function getStoryAudio() {
    PREPARE AUDIO
 ===================================================== */
 
-function prepareStoryAudio() {
+function prepareStoryAudio(src) {
 
   const audio =
     getStoryAudio();
@@ -1047,7 +1306,28 @@ function prepareStoryAudio() {
 
   audio.pause();
 
-  audio.currentTime = 0;
+
+  /* Each story has its own narration. Load it only
+     when that story opens. */
+
+  if (src && audio.getAttribute("src") !== src) {
+
+    audio.src = src;
+    audio.preload = "metadata";
+    audio.load();
+
+    const durationLabel =
+      document.getElementById("audioDuration");
+
+    if (durationLabel) {
+      durationLabel.textContent = "00:00";
+    }
+
+  } else if (audio.readyState >= 1) {
+
+    audio.currentTime = 0;
+
+  }
 
 
   const playButton =
@@ -1092,6 +1372,15 @@ function toggleStoryAudio() {
 
 
   triggerHaptic(20);
+
+
+  /* Audio switched off in Accessibility: never start the
+     narration */
+  if (window.RekhSettings && !RekhSettings.get("audio")) {
+    audio.pause();
+    if (window.RekhStoryA11y) RekhStoryA11y.showAudioOffNotice();
+    return;
+  }
 
 
   if (audio.paused) {
@@ -1451,7 +1740,17 @@ function hideVRButton() {
 
 function exitAR() {
 
-  stopStoryAudio();
+  stopStoryMedia();
+
+  guideTravelling = false;
+
+  if (typeof RekhGuide !== "undefined") {
+    RekhGuide.reset();
+  }
+
+  if (window.RekhJourneyUI) {
+    RekhJourneyUI.closeCompletion();
+  }
 
   hotspotMode = false;
 
@@ -1525,6 +1824,8 @@ function exitAR() {
   }
 
 
+  setTitlePillVisible(false);
+
   arStarted = false;
 
   showScreen("setup");
@@ -1550,8 +1851,6 @@ document.addEventListener(
     setupAudioSeek();
 
     setupHotspotListeners();
-
-    setupHotspotUI();
 
 
     hideAllHotspots();
@@ -1636,4 +1935,4 @@ vrObserver.observe(
     childList: true,
     subtree: true
   }
-);v
+);
