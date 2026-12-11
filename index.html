@@ -35,6 +35,16 @@
        CSS
   ====================================================== -->
 
+  <!-- Fonts from the UI design: Manrope for text,
+       DM Mono for small labels -->
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap"
+  >
+
   <link
     rel="stylesheet"
     href="style.css"
@@ -56,23 +66,19 @@
 >
 
   <img
-    class="logo"
+    class="logo loading-logo"
     src="assets/images/Rekh Logo.png"
     alt="Rekh"
   >
 
-  <h1>
-    Rekh
-  </h1>
-
-  <p>
-    Loading your experience...
+  <p class="loading-tagline">
+    Discovering heritage through spatial narratives.
   </p>
 
   <div class="loading-line"></div>
 
-  <span>
-    PLEASE WAIT
+  <span class="loading-status">
+    INITIALIZING ENVIRONMENT
   </span>
 
 </section>
@@ -88,25 +94,29 @@
   class="screen"
 >
 
-  <img
-    class="logo"
-    src="assets/images/Rekh Logo.png"
-    alt="Rekh"
-  >
+  <div class="welcome-brand">
 
-  <h1>
-    Welcome to Rekh
-  </h1>
+    <img
+      class="logo"
+      src="assets/images/Rekh Logo.png"
+      alt=""
+    >
+
+    <h1>
+      Rekh
+    </h1>
+
+  </div>
 
 
   <div class="welcome-card">
 
     <h2>
-      Discover stories beyond the frame.
+      Welcome to
     </h2>
 
     <p>
-      Through this experience uncover the stories within.
+      Raja Dinkar Kelkar Museum's AR Experience
     </p>
 
     <div class="small-line"></div>
@@ -116,9 +126,11 @@
 
   <button
     type="button"
+    class="welcome-continue"
     onclick="showScreen('howRekh')"
   >
-    Get Started
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>
+    Continue on Web
   </button>
 
 </section>
@@ -135,6 +147,24 @@
 >
 
   <div class="story-carousel">
+
+    <button
+      type="button"
+      class="carousel-arrow prev"
+      onclick="showStory((currentStory + storyFrames.length - 1) % storyFrames.length)"
+      aria-label="Previous"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+
+    <button
+      type="button"
+      class="carousel-arrow next"
+      onclick="showStory((currentStory + 1) % storyFrames.length)"
+      aria-label="Next"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
 
     <div class="story-image">
 
@@ -187,16 +217,28 @@
   </h1>
 
   <p>
-    Scan an artifact to reveal its stories,
-    details and hidden moments.
+    Discover the stories hidden within the walls.
+    Let the spirits guide your journey through time.
   </p>
 
 
   <button
     type="button"
+    class="primary-arrow"
     onclick="showScreen('setup')"
   >
-    Continue
+    Set up Experience
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </button>
+
+
+  <button
+    type="button"
+    class="text-link"
+    onclick="openHowItWorks()"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+    How it works
   </button>
 
 </section>
@@ -221,7 +263,7 @@
     onclick="showScreen('howRekh')"
     aria-label="Back"
   >
-    ←
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
   </button>
 
 
@@ -294,7 +336,7 @@
     onclick="showScreen('setup')"
     aria-label="Back"
   >
-    ←
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
   </button>
 
 
@@ -353,6 +395,100 @@
 
 
 <!-- =====================================================
+     HOW IT WORKS SHEET
+===================================================== -->
+
+<div
+  id="howItWorksOverlay"
+  class="sheet-overlay"
+  onclick="if (event.target === this) closeHowItWorks()"
+>
+
+  <div
+    class="sheet-card how-sheet"
+    role="dialog"
+    aria-labelledby="howSheetTitle"
+  >
+
+    <div class="drag-handle"></div>
+
+    <div class="sheet-header">
+
+      <h2 id="howSheetTitle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        How it works
+      </h2>
+
+      <button
+        type="button"
+        class="sheet-close"
+        onclick="closeHowItWorks()"
+        aria-label="Close"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+
+    </div>
+
+    <ol class="how-steps">
+
+      <li>
+        <span class="how-icon" data-step="1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </span>
+        <div>
+          <h3>Look</h3>
+          <p>Point your phone at the artifact and see it come alive.</p>
+        </div>
+      </li>
+
+      <li>
+        <span class="how-icon" data-step="2">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="3"/><path d="M11 4a7 7 0 0 1 7 7M4 11a7 7 0 0 1 4-6.3M13 13l7 7M16 20h4v-4"/></svg>
+        </span>
+        <div>
+          <h3>Choose</h3>
+          <p>Tap a glowing point to open a short story.</p>
+        </div>
+      </li>
+
+      <li>
+        <span class="how-icon" data-step="3">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 11a1.5 1.5 0 0 1 3 0v3a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L4 16a1.5 1.5 0 0 1 2.4-1.8L8 16"/></svg>
+        </span>
+        <div>
+          <h3>Interact</h3>
+          <p>Drag to turn the artifact and view every side.</p>
+        </div>
+      </li>
+
+      <li>
+        <span class="how-icon" data-step="4">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg>
+        </span>
+        <div>
+          <h3>Story</h3>
+          <p>Listen or read at your own pace. Nothing is timed.</p>
+        </div>
+      </li>
+
+    </ol>
+
+    <button
+      type="button"
+      class="sheet-primary"
+      onclick="closeHowItWorks()"
+    >
+      Got it
+    </button>
+
+  </div>
+
+</div>
+
+
+
+<!-- =====================================================
      ACCESSIBILITY OVERLAY
 ===================================================== -->
 
@@ -404,7 +540,7 @@
         onclick="closeAccessibility()"
         aria-label="Close accessibility"
       >
-        ×
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
 
     </div>
@@ -708,6 +844,12 @@
          CAMERA
     ================================================== -->
 
+    <!-- MindAR scales the target to its image size in
+         pixels (584 units wide), so the artifact sits
+         roughly 1,000 to 3,000 units from the camera.
+         The raycaster's reach must cover that, or taps
+         never reach the hotspots. -->
+
     <a-camera
 
       id="arCamera"
@@ -723,7 +865,7 @@
 
       raycaster="
         objects: .hotspot;
-        far: 1000;
+        far: 100000;
       "
 
     ></a-camera>
@@ -738,6 +880,26 @@
       id="vishnuTarget"
       mindar-image-target="targetIndex: 0"
     >
+
+
+      <!-- =================================================
+           WARLI GUIDE
+           The visitor's guide, beside the artifact. Its
+           image (with the chosen colour glow) is drawn by
+           guide.js; position and size are set there too.
+      ================================================== -->
+
+      <a-plane
+        id="warliGuideAR"
+        visible="false"
+        material="
+          shader: flat;
+          transparent: true;
+          alphaTest: 0.02;
+          depthTest: false;
+          side: double;
+        "
+      ></a-plane>
 
 
       <!-- =================================================
@@ -845,7 +1007,7 @@
     onclick="exitAR()"
     aria-label="Back"
   >
-    ←
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
   </button>
 
 
@@ -912,7 +1074,7 @@
     id="searchIcon"
     class="search-icon"
   >
-    ⌕
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
   </div>
 
 
@@ -980,6 +1142,20 @@
 
 
   <!-- ===================================================
+       ARTIFACT TITLE PILL (while exploring)
+  ==================================================== -->
+
+  <div
+    id="artifactTitlePill"
+    class="artifact-title-pill"
+  >
+    <strong>Shri Vishnu</strong>
+    <span>South India, 17th Century A.D.</span>
+  </div>
+
+
+
+  <!-- ===================================================
        INVISIBLE TAP LAYER
 
        Kept only for compatibility.
@@ -1030,7 +1206,7 @@
       onclick="closeHotspot()"
       aria-label="Close"
     >
-      ×
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
 
 
@@ -1044,7 +1220,7 @@
       </h2>
 
       <p id="hotspotSubtitle">
-        How the vessel was held
+        The divine presence of Vishnu
       </p>
 
     </div>
@@ -1244,6 +1420,10 @@
 
 <script
   src="presence.js">
+</script>
+
+<script
+  src="guide.js">
 </script>
 
 

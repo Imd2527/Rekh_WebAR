@@ -95,6 +95,34 @@ function closeAccessibility() {
 
 
 /* =====================================================
+   HOW IT WORKS SHEET
+===================================================== */
+
+function openHowItWorks() {
+
+  const overlay =
+    document.getElementById("howItWorksOverlay");
+
+  if (overlay) {
+    overlay.classList.add("open");
+  }
+
+}
+
+
+function closeHowItWorks() {
+
+  const overlay =
+    document.getElementById("howItWorksOverlay");
+
+  if (overlay) {
+    overlay.classList.remove("open");
+  }
+
+}
+
+
+/* =====================================================
    ACCESSIBILITY TOGGLES
 ===================================================== */
 
@@ -132,6 +160,7 @@ function triggerHaptic(duration = 20) {
 
 let arStarted = false;
 let hotspotMode = false;
+let targetListenersAttached = false;
 
 
 function continueSetup() {
@@ -172,6 +201,29 @@ function startAR() {
     if (!mindar) {
       console.error("MindAR system not found");
       return;
+    }
+
+    /* The scene first loads while the AR screen is
+       hidden, so its drawing canvas starts at 0 x 0:
+       nothing in the scene (hotspots, guide) is drawn
+       and taps cannot be matched to hotspots. Resize it
+       now that the screen is visible. */
+
+    resizeARScene();
+
+
+    /* MindAR only announces "targetFound" when the
+       target goes from hidden to seen. A last tracking
+       update can arrive after the camera stops and mark
+       it as seen again, so the artifact would never be
+       recognised after re-entering AR. Start every
+       session with the target hidden. */
+
+    const targetEntity =
+      document.getElementById("vishnuTarget");
+
+    if (targetEntity && targetEntity.object3D) {
+      targetEntity.object3D.visible = false;
     }
 
     try {
@@ -219,10 +271,11 @@ function startAR() {
 
       console.log("CAMERA READY");
 
+      resizeARScene();
+
       showScanning();
 
       setupHotspotListeners();
-      setupHotspotUI();
 
     },
     { once: true }
@@ -260,6 +313,16 @@ function startAR() {
   }
 
 
+  /* Attach tracking listeners only once, so leaving and
+     re-entering AR does not add duplicates. */
+
+  if (targetListenersAttached) {
+    return;
+  }
+
+  targetListenersAttached = true;
+
+
   /* =================================================
      ARTIFACT FOUND
   ================================================= */
@@ -269,6 +332,19 @@ function startAR() {
     () => {
 
       console.log("VISHNU FOUND!");
+
+      /* Ignore late updates after leaving AR */
+
+      if (!arStarted) {
+        return;
+      }
+
+      /* While exploring, the hotspots simply reappear
+         with the artifact; do not go back to the card. */
+
+      if (hotspotMode) {
+        return;
+      }
 
       showArtifactFound();
 
@@ -292,6 +368,43 @@ function startAR() {
 
     }
   );
+
+}
+
+
+/* =====================================================
+   RESIZE AR SCENE
+===================================================== */
+
+function resizeARScene() {
+
+  const scene =
+    document.getElementById("mindarScene");
+
+  if (
+    scene &&
+    scene.hasLoaded &&
+    typeof scene.resize === "function"
+  ) {
+    scene.resize();
+  }
+
+}
+
+
+/* =====================================================
+   ARTIFACT TITLE PILL
+   Shown at the top while exploring, as in the design.
+===================================================== */
+
+function setTitlePillVisible(isVisible) {
+
+  const pill =
+    document.getElementById("artifactTitlePill");
+
+  if (pill) {
+    pill.classList.toggle("visible", isVisible);
+  }
 
 }
 
@@ -356,6 +469,8 @@ function showScanning() {
   }
 
   hideAllHotspots();
+
+  setTitlePillVisible(false);
 
 }
 
@@ -479,14 +594,15 @@ function enterHotspotMode() {
 
     hotspotUI.style.display = "flex";
 
-    hotspotUI.style.pointerEvents = "auto";
-
   }
 
 
-  /* Show first hotspot */
+  /* Show all three hotspots together, so each one can
+     be tapped */
 
-  showHotspot("hotspot1");
+  showAllHotspots();
+
+  setTitlePillVisible(true);
 
 }
 
@@ -692,6 +808,17 @@ function setupHotspotListeners() {
         event.stopPropagation();
       }
 
+      /* Only while exploring, and only for a hotspot
+         that is actually shown */
+
+      if (
+        !hotspotMode ||
+        hotspot.getAttribute("visible") === false ||
+        hotspot.getAttribute("visible") === "false"
+      ) {
+        return;
+      }
+
       console.log(
         "HOTSPOT ACTIVATED:",
         id
@@ -704,22 +831,13 @@ function setupHotspotListeners() {
     };
 
 
-    /* Desktop */
+    /* A-Frame's cursor turns both mouse clicks and
+       screen taps on the canvas into "click" events on
+       the hotspot entity. */
 
     hotspot.addEventListener(
       "click",
       activateHotspot
-    );
-
-
-    /* Mobile */
-
-    hotspot.addEventListener(
-      "touchend",
-      activateHotspot,
-      {
-        passive: false
-      }
     );
 
   });
@@ -731,67 +849,11 @@ function setupHotspotListeners() {
 
 
 /* =====================================================
-   TAP "HOTSPOT TO EXPLORE" UI
+   "TAP A HOTSPOT TO EXPLORE" HINT
+   The hint is an instruction only. It has no tap
+   handler, and CSS lets taps pass through it to the
+   camera view, so it never opens a story itself.
 ===================================================== */
-
-let hotspotUIListenerAttached = false;
-
-function setupHotspotUI() {
-
-  if (hotspotUIListenerAttached) {
-    return;
-  }
-
-  const hotspotUI =
-    document.getElementById("hotspotUI");
-
-  if (!hotspotUI) {
-    return;
-  }
-
-
-  hotspotUI.style.pointerEvents =
-    "auto";
-
-
-  const activateInstruction = event => {
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (!hotspotMode) {
-      return;
-    }
-
-    console.log(
-      "TAP A HOTSPOT TO EXPLORE"
-    );
-
-    triggerHaptic(25);
-
-    openHotspotStory("hotspot1");
-
-  };
-
-
-  hotspotUI.addEventListener(
-    "click",
-    activateInstruction
-  );
-
-
-  hotspotUI.addEventListener(
-    "touchend",
-    activateInstruction,
-    {
-      passive: false
-    }
-  );
-
-
-  hotspotUIListenerAttached = true;
-
-}
 
 
 /* =====================================================
@@ -992,9 +1054,6 @@ function closeHotspot() {
 
       hotspotUI.style.display =
         "flex";
-
-      hotspotUI.style.pointerEvents =
-        "auto";
 
     }
 
@@ -1525,6 +1584,8 @@ function exitAR() {
   }
 
 
+  setTitlePillVisible(false);
+
   arStarted = false;
 
   showScreen("setup");
@@ -1550,8 +1611,6 @@ document.addEventListener(
     setupAudioSeek();
 
     setupHotspotListeners();
-
-    setupHotspotUI();
 
 
     hideAllHotspots();
