@@ -52,6 +52,12 @@ const RekhGuide = (() => {
   let currentSrc = "";
   let textureLoaded = false;
 
+  /* "canvas": the drawn guide with its coloured outline.
+     "direct": fallback if the drawing cannot be used; the
+     original image is loaded directly (like the hotspots)
+     with a coloured silhouette behind it. */
+  let renderMode = "canvas";
+
   /* ?guidetest: a temporary, very large guide in the
      middle of the artifact, to prove on a phone that
      the guide renders at all. Never used normally. */
@@ -75,6 +81,15 @@ const RekhGuide = (() => {
     return new Promise((resolve, reject) => {
 
       const img = new Image();
+
+      /* Ask for the image in CORS mode. If a host serves
+         it from another domain (for example a CDN
+         redirect), a plain request would "taint" the
+         drawing canvas, and the browser would then refuse
+         to turn the drawing into a texture: the guide
+         would load but never appear in AR. A-Frame loads
+         the hotspot images the same way. */
+      img.crossOrigin = "anonymous";
 
       img.onload = () => resolve(img);
       img.onerror = () =>
@@ -174,13 +189,27 @@ const RekhGuide = (() => {
        guide uses the same proven texture path. A-Frame
        fires "materialtextureloaded" once it is on the
        GPU. */
-    const dataUrl = canvas.toDataURL("image/png");
+    let src = IMAGE_SRC;
 
-    if (dataUrl !== currentSrc) {
-      currentSrc = dataUrl;
-      textureLoaded = false;
-      plane.setAttribute("material", "src", dataUrl);
+    if (renderMode === "canvas") {
+      try {
+        src = canvas.toDataURL("image/png");
+      } catch (error) {
+        console.warn("Warli guide: drawing blocked by the browser (" +
+          error.message + "); showing the original image directly.");
+        lastError = "canvas blocked: " + error.name;
+        renderMode = "direct";
+        src = IMAGE_SRC;
+      }
     }
+
+    if (src !== currentSrc) {
+      currentSrc = src;
+      textureLoaded = false;
+      plane.setAttribute("material", "src", src);
+    }
+
+    updateFallbackGlow(width, height);
 
     if (!feet) {
       feet = TEST_MODE ? { x: 0, y: -0.45 } : { ...config().home };
@@ -192,6 +221,104 @@ const RekhGuide = (() => {
 
     lastError = "";
     return true;
+  }
+
+
+  /* Direct mode only: a slightly larger copy of the
+     figure behind it, tinted in the chosen colour, so the
+     visitor's colour still shows */
+  function updateFallbackGlow(width, height) {
+
+    const { rig, plane } = entities();
+    if (!rig || !plane) return;
+
+    let glow = document.getElementById("warliGuideGlow");
+
+    if (renderMode !== "direct") {
+      if (glow) glow.setAttribute("visible", false);
+      return;
+    }
+
+    if (!glow) {
+      glow = document.createElement("a-plane");
+      glow.id = "warliGuideGlow";
+      rig.insertBefore(glow, plane);
+    }
+
+    const pad = (GLOW_PAD / image.height) * (TEST_MODE ? 0.9 : config().height);
+    const innerW = width - 2 * pad;
+    const innerH = height - 2 * pad;
+
+    glow.setAttribute("width", width);
+    glow.setAttribute("height", height);
+
+    applyGlowShader(glow, innerW / width, innerH / height);
+
+    glow.setAttribute("visible", true);
+    glow.object3D.position.set(0, plane.object3D.position.y, 0.035);
+
+    /* In direct mode the main plane shows the image at
+       its own size, without the drawing's padding */
+    plane.setAttribute("width", innerW);
+    plane.setAttribute("height", innerH);
+  }
+
+
+  /* Direct mode: the figure's own shape, thickened and
+     filled with the chosen colour, drawn by the GPU (no
+     canvas needed) */
+  let glowTexture = null;
+
+  function applyGlowShader(glow, scaleX, scaleY) {
+
+    const THREE = AFRAME.THREE;
+    const hex = RekhPresence.get().hex;
+
+    const build = () => {
+      const mesh = glow.getObject3D("mesh");
+      if (!mesh) return;
+
+      if (!glowTexture) {
+        const loader = new THREE.TextureLoader();
+        loader.setCrossOrigin("anonymous");
+        glowTexture = loader.load(IMAGE_SRC);
+      }
+
+      if (!mesh.material || !mesh.material.isShaderMaterial) {
+        mesh.material = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          uniforms: {
+            map: { value: glowTexture },
+            colour: { value: new THREE.Color().setHex(parseInt(String(hex).replace("#", ""), 16), THREE.NoColorSpace || "") },
+            inner: { value: new THREE.Vector2(scaleX, scaleY) }
+          },
+          vertexShader:
+            "varying vec2 vUv; void main(){ vUv = uv; " +
+            "gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+          fragmentShader: [
+            "uniform sampler2D map; uniform vec3 colour; uniform vec2 inner;",
+            "varying vec2 vUv;",
+            "float a(vec2 p){ vec2 q = (p - 0.5) / inner + 0.5;",
+            "  if(q.x<0.0||q.y<0.0||q.x>1.0||q.y>1.0) return 0.0;",
+            "  return texture2D(map, q).a; }",
+            "void main(){",
+            "  float m = 0.0; float r = 0.055;",
+            "  for(int i=0;i<12;i++){ float t = float(i)*0.5236;",
+            "    m = max(m, a(vUv + vec2(cos(t), sin(t)*0.48)*r));",
+            "    m = max(m, a(vUv + vec2(cos(t), sin(t)*0.48)*r*0.5));\n    m = max(m, a(vUv + vec2(cos(t), sin(t)*0.48)*r*0.25)); }",
+            "  gl_FragColor = vec4(colour, m * 0.95);",
+            "}"
+          ].join("\n")
+        });
+      } else {
+        mesh.material.uniforms.colour.value.setHex(parseInt(String(hex).replace("#", ""), 16), THREE.NoColorSpace || "");
+      }
+    };
+
+    if (glow.hasLoaded) build();
+    else glow.addEventListener("loaded", build, { once: true });
   }
 
 
@@ -360,7 +487,12 @@ const RekhGuide = (() => {
       return;
     }
 
-    draw(RekhPresence.get().hex);
+    try {
+      draw(RekhPresence.get().hex);
+    } catch (error) {
+      lastError = "draw failed: " + error.message;
+      renderMode = "direct";
+    }
 
     const { plane } = entities();
 
@@ -575,6 +707,7 @@ const RekhGuide = (() => {
     const out = {
       imageLoaded: !!image,
       imageSize: image ? image.naturalWidth + "x" + image.naturalHeight : "-",
+      renderMode,
       textureReady: !!(mesh && mesh.material && mesh.material.map) && textureLoaded,
       colour: typeof RekhPresence !== "undefined" ? RekhPresence.get().hex : "?",
       targetFound: !!(target && target.object3D && target.object3D.visible),
@@ -679,9 +812,13 @@ const RekhGuide = (() => {
     try {
       image = await loadImage();
     } catch (error) {
+      /* Could not read the image for drawing: still show
+         the guide, loading the original image directly
+         the way the hotspots are loaded */
       lastError = error.message;
-      console.error(error.message);
-      return;
+      console.warn(error.message + " – showing the original image directly.");
+      image = { width: 216, height: 453, naturalWidth: 0, naturalHeight: 0 };
+      renderMode = "direct";
     }
 
     canvas = document.createElement("canvas");

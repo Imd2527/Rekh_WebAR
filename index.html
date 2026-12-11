@@ -1630,9 +1630,9 @@
   </header>
 
 
-  <!-- 3D stage. Shows the model once a verified one is
-       set in stories.js; until then, the photograph and
-       an "in preparation" note. -->
+  <!-- 3D stage. Shows the model set in stories.js once
+       it has loaded; until then (or if it fails), the
+       photograph and an "in preparation" note. -->
 
   <div
     id="viewerStage"
@@ -1685,6 +1685,8 @@
     <button type="button" class="active" data-version="original" disabled>Original artifact</button>
     <button type="button" data-version="reconstructed" disabled>Reconstructed</button>
   </div>
+
+  <p class="viewer-model-note" id="viewerModelNote" role="note" hidden></p>
 
   <p class="viewer-coming" id="viewerHint">
     Rotate, zoom, viewing angles and the reconstructed view will open here with the 3D model.

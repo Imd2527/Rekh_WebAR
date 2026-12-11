@@ -344,10 +344,30 @@ const RekhModelViewer = (() => {
         "Open story: " + (stories[id] ? stories[id].title : id)
       );
 
-      /* A tap on a point is never a drag on the model */
-      btn.addEventListener("pointerdown", e => e.stopPropagation());
+      /* A tap on a point opens its story. A drag that
+         starts on a point turns the model instead: once the
+         finger moves more than 8px, the canvas takes over
+         the pointer, and the click is ignored. */
+      let start = null, dragged = false;
+      btn.addEventListener("pointerdown", e => {
+        e.stopPropagation();
+        start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        dragged = false;
+      });
+      btn.addEventListener("pointermove", e => {
+        if (!start || dragged || e.pointerId !== start.id || !canvas) return;
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return;
+        dragged = true;
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer gone */ }
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        canvas.classList.add("dragging");
+      });
+      const endPress = () => { start = null; };
+      btn.addEventListener("pointerup", endPress);
+      btn.addEventListener("pointercancel", endPress);
       btn.addEventListener("click", e => {
         e.stopPropagation();
+        if (dragged) { dragged = false; return; }
         highlight(id);
         if (window.RekhViewer && RekhViewer.openStory) RekhViewer.openStory(id);
       });
@@ -365,10 +385,18 @@ const RekhModelViewer = (() => {
   }
 
   const raycaster = { obj: null };
+  let lastOcclusionCheck = 0;
 
   function updatePoints() {
 
     if (!pointList.length) return;
+
+    /* The occlusion test raycasts the full mesh, so it
+       runs at most every 120 ms; positions update every
+       frame. */
+    const now = performance.now();
+    const checkOcclusion = now - lastOcclusionCheck > 120;
+    if (checkOcclusion) lastOcclusionCheck = now;
 
     const w = stage.clientWidth, h = stage.clientHeight;
     const model = models[current] || models.original;
@@ -381,8 +409,8 @@ const RekhModelViewer = (() => {
       const inFront = v.z < 1 && Math.abs(v.x) <= 1.05 && Math.abs(v.y) <= 1.05;
 
       /* Hidden when the model is in front of the point */
-      let visible = inFront;
-      if (visible && model) {
+      let visible = inFront && (checkOcclusion || p.visible !== false);
+      if (visible && model && checkOcclusion) {
         const dir = world.clone().sub(camera.position);
         const dist = dir.length();
         raycaster.obj.set(camera.position, dir.normalize());
@@ -392,6 +420,7 @@ const RekhModelViewer = (() => {
 
       p.btn.style.transform =
         "translate(" + ((v.x + 1) / 2 * w) + "px," + ((1 - v.y) / 2 * h) + "px) translate(-50%,-50%)";
+      p.visible = visible;
       p.btn.classList.toggle("hidden", !visible);
       p.btn.tabIndex = visible ? 0 : -1;
     });
@@ -400,18 +429,26 @@ const RekhModelViewer = (() => {
 
   /* ---------------- Render loop ---------------- */
 
+  let lastFrame = 0;
+
   function frame() {
 
     rafId = 0;
     if (!running || !renderer) return;
 
-    /* Ease towards the goal for smooth, natural motion */
-    now.theta += (goal.theta - now.theta) * DAMPING * 1.6;
-    now.phi += (goal.phi - now.phi) * DAMPING * 1.6;
-    now.dist += (goal.dist - now.dist) * DAMPING * 1.4;
-    now.tx += (goal.tx - now.tx) * DAMPING * 1.6;
-    now.ty += (goal.ty - now.ty) * DAMPING * 1.6;
-    now.tz += (goal.tz - now.tz) * DAMPING * 1.6;
+    /* Ease towards the goal for smooth, natural motion.
+       Time-based, so a slow phone (low frame rate) reaches
+       the goal in the same time as a fast one. */
+    const t = performance.now();
+    const steps = Math.min((t - (lastFrame || t - 16.7)) / 16.7, 6);
+    lastFrame = t;
+    const k = a => 1 - Math.pow(1 - DAMPING * a, steps);
+    now.theta += (goal.theta - now.theta) * k(1.6);
+    now.phi += (goal.phi - now.phi) * k(1.6);
+    now.dist += (goal.dist - now.dist) * k(1.4);
+    now.tx += (goal.tx - now.tx) * k(1.6);
+    now.ty += (goal.ty - now.ty) * k(1.6);
+    now.tz += (goal.tz - now.tz) * k(1.6);
 
     const sinPhi = Math.sin(now.phi);
     camera.position.set(
@@ -430,6 +467,7 @@ const RekhModelViewer = (() => {
   function start() {
     if (running) return;
     running = true;
+    lastFrame = 0;
     rafId = requestAnimationFrame(frame);
   }
 

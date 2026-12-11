@@ -108,15 +108,20 @@
   }
 
 
-  /* The model stage: a verified model, or the honest
-     "in preparation" state */
+  /* The model stage: the 3D model when one is set in
+     stories.js (with a disclosure note if it is not a
+     verified scan), otherwise the photograph and the
+     "in preparation" state. The photograph stays until
+     the model has actually loaded. */
   function renderStage() {
 
     const model = window.RekhArtifact.model;
     const stage = document.getElementById("viewerStage");
-    const ready = !!(model && model.src && model.verified);
+    const ready = !!(model && model.src);
+    const note = document.getElementById("viewerModelNote");
 
-    stage.classList.toggle("has-model", ready);
+    stage.classList.remove("has-model");
+    if (note) note.hidden = true;
 
     setControlsEnabled(false);
 
@@ -131,13 +136,19 @@
     if (hint) hint.textContent = "Loading the 3D model…";
 
     RekhModelViewer.mount(stage, model).then(() => {
+      stage.classList.add("has-model");
       setControlsEnabled(true);
+      if (note && !model.verified && model.note) {
+        note.textContent = model.note;
+        note.hidden = false;
+      }
       if (hint) hint.textContent =
         "Drag to turn the artifact. Pinch or scroll to zoom. Use two fingers (or right-drag) to move it.";
     }).catch(error => {
       console.error("3D model failed to load:", error);
+      RekhModelViewer.unmount();
       stage.classList.remove("has-model");
-      if (hint) hint.textContent = "The 3D model could not be loaded.";
+      if (hint) hint.textContent = "The 3D model could not be loaded. Showing the photograph.";
     });
   }
 

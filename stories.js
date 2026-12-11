@@ -29,27 +29,33 @@ window.RekhArtifact = {
 
   thumbnail: "assets/images/Vishnu_Artifact.png",
 
-  /* 3D model for the saved-artifact viewer. Leave null
-     until a verified model of THIS artifact exists
-     (see docs/3D_MODEL_ASSESSMENT.md). The unrelated
-     visnu_lokesvara17mb.glb and the AI-generated
-     Tripo .usdz must not be used here.
-     Example once ready:
-       model: {
-         src: "assets/models/shri-vishnu.glb",
-         verified: true,
-         // optional, interpretive restoration as a
-         // separate model:
-         reconstructedSrc: "assets/models/shri-vishnu-reconstructed.glb",
-         // information points, in the model's own
-         // coordinates (metres):
-         points: {
-           hotspot1: [0, 0.80, 0.12],
-           hotspot2: [0.18, 0.50, 0.12],
-           hotspot3: [0.12, 0.95, 0.10]
-         }
-       } */
-  model: null,
+  /* 3D model for the saved-artifact viewer.
+     src: the model supplied for this project
+       (ancient_vishnu_statue_3d_model.usdz, converted to
+       GLB, simplified and compressed for phones).
+     verified: false. It is an AI-generated approximation
+       made from a photograph (Tripo), not a scan of the
+       artifact. The viewer shows it with a disclosure note.
+       Set to true only for a photogrammetry / scan model.
+     reconstructedSrc: add a separate model here for the
+       "Reconstructed" view. None exists yet, so that view
+       stays disabled.
+     points: information points in the model's own
+       coordinates (1 unit = full height, y up, front +Z),
+       placed on the model surface.
+     See docs/3D_MODEL_ASSESSMENT.md. The unrelated
+     visnu_lokesvara17mb.glb must not be used here. */
+  model: {
+    src: "assets/models/shri-vishnu-ai-approximation.glb",
+    verified: false,
+    note: "AI-generated approximation of the artifact, made from a photograph. Its shape is close to the original, but some details (the face, the object between the legs, the back) are invented and are not accurate.",
+    reconstructedSrc: null,
+    points: {
+      hotspot1: [0, 0.765, 0.062],
+      hotspot2: [0.13, 0.48, -0.006],
+      hotspot3: [0.10, 0.93, -0.039]
+    }
+  },
 
   /* Warli guide in AR. Positions are in target units:
      the target image is 1 unit wide, centred on 0,

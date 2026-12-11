@@ -3948,6 +3948,23 @@ svg {
   opacity: 0.6;
 }
 
+.viewer-model-note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+
+  font-size: 12px;
+  line-height: 1.45;
+
+  color: var(--cream);
+  background: rgba(214, 178, 106, 0.1);
+  border: 1px solid rgba(214, 178, 106, 0.35);
+  border-radius: 12px;
+}
+
+.viewer-model-note[hidden] {
+  display: none;
+}
+
 .viewer-coming {
   margin: 10px 4px 0;
 
@@ -4094,6 +4111,7 @@ svg {
 }
 
 .viewer-point {
+  touch-action: none;
   position: absolute;
   top: 0;
   left: 0;
