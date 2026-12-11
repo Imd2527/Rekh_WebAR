@@ -114,16 +114,73 @@
 
     const model = window.RekhArtifact.model;
     const stage = document.getElementById("viewerStage");
+    const ready = !!(model && model.src && model.verified);
 
-    stage.classList.toggle(
-      "has-model",
-      !!(model && model.src && model.verified)
-    );
+    stage.classList.toggle("has-model", ready);
 
-    document.querySelectorAll("#viewerToolbar button").forEach(btn => {
-      btn.disabled = !(model && model.src && model.verified);
+    setControlsEnabled(false);
+
+    const hint = document.getElementById("viewerHint");
+
+    if (!ready || typeof RekhModelViewer === "undefined") {
+      if (hint) hint.textContent =
+        "Rotate, zoom, viewing angles and the reconstructed view will open here with the 3D model.";
+      return;
+    }
+
+    if (hint) hint.textContent = "Loading the 3D model…";
+
+    RekhModelViewer.mount(stage, model).then(() => {
+      setControlsEnabled(true);
+      if (hint) hint.textContent =
+        "Drag to turn the artifact. Pinch or scroll to zoom. Use two fingers (or right-drag) to move it.";
+    }).catch(error => {
+      console.error("3D model failed to load:", error);
+      stage.classList.remove("has-model");
+      if (hint) hint.textContent = "The 3D model could not be loaded.";
     });
   }
+
+
+  function setControlsEnabled(enabled) {
+
+    document.querySelectorAll("#viewerToolbar button").forEach(btn => {
+      btn.disabled = !enabled;
+    });
+
+    const original = document.querySelector('.viewer-segment [data-version="original"]');
+    const rec = document.querySelector('.viewer-segment [data-version="reconstructed"]');
+
+    if (original) original.disabled = !enabled;
+    if (rec) rec.disabled = !(enabled && RekhModelViewer.hasReconstructed());
+  }
+
+
+  function setupControls() {
+
+    document.querySelectorAll("#viewerToolbar button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.view === "reset") RekhModelViewer.reset();
+        else RekhModelViewer.setView(btn.dataset.view);
+      });
+    });
+
+    document.querySelectorAll(".viewer-segment button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (RekhModelViewer.setVersion(btn.dataset.version)) {
+          document.querySelectorAll(".viewer-segment button").forEach(b =>
+            b.classList.toggle("active", b === btn));
+        }
+      });
+    });
+
+    document.addEventListener("rekh:reconstructed-ready", () => {
+      const rec = document.querySelector('.viewer-segment [data-version="reconstructed"]');
+      if (rec) rec.disabled = false;
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", setupControls);
 
 
   /* Story panel: the same story card as in AR, moved
@@ -185,6 +242,7 @@
 
   function closeArtifactViewer() {
     returnStoryCardToAR();
+    if (typeof RekhModelViewer !== "undefined") RekhModelViewer.unmount();
     currentId = null;
     if (window.RekhJourneyUI) {
       RekhJourneyUI.openLibrary();
@@ -198,6 +256,7 @@
     open: openArtifactViewer,
     close: closeArtifactViewer,
     loadSavedJourney,
+    openStory: openViewerStory,
     returnStoryCardToAR,
     get currentId() { return currentId; }
   };

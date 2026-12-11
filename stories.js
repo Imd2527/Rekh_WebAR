@@ -35,8 +35,20 @@ window.RekhArtifact = {
      visnu_lokesvara17mb.glb and the AI-generated
      Tripo .usdz must not be used here.
      Example once ready:
-       model: { src: "assets/models/shri-vishnu.glb",
-                verified: true } */
+       model: {
+         src: "assets/models/shri-vishnu.glb",
+         verified: true,
+         // optional, interpretive restoration as a
+         // separate model:
+         reconstructedSrc: "assets/models/shri-vishnu-reconstructed.glb",
+         // information points, in the model's own
+         // coordinates (metres):
+         points: {
+           hotspot1: [0, 0.80, 0.12],
+           hotspot2: [0.18, 0.50, 0.12],
+           hotspot3: [0.12, 0.95, 0.10]
+         }
+       } */
   model: null,
 
   /* Warli guide in AR. Positions are in target units:
@@ -54,26 +66,28 @@ window.RekhArtifact = {
 
     height: 0.28,
 
-    /* Starts on the plinth, to the right of the deity's
-       feet. Everything stays inside the artifact's
-       outline, so the guide is on screen even when the
-       visitor fills the screen with the artifact. */
-    home: { x: 0.30, y: -0.46 },
-
-    rail: 0.36,
+    /* Starts on the left of the deity, at mid height,
+       away from the hotspots. On a phone the guide is
+       also nudged so it always stays inside the part of
+       the artifact that is visible on screen. */
+    home: { x: -0.27, y: -0.16 },
 
     /* Travel speed in target units per second, and the
        longest a single journey may take */
     speed: 0.55,
     maxSeconds: 2.2,
 
+    /* Where the guide's feet stand at each hotspot. The
+       guide climbs up or down first, then walks across.
+       Add "via: [{x, y}, ...]" to a stop for a custom
+       path. */
     stops: {
-      /* Beside the crown, on the right */
-      hotspot1: { stand: { x: 0.13, y: 0.22 } },
-      /* Just below the hand */
-      hotspot2: { stand: { x: 0.25, y: -0.33 } },
-      /* Just below the arch point, reaching up */
-      hotspot3: { stand: { x: 0.36, y: -0.03 } }
+      /* Left of the crown */
+      hotspot1: { stand: { x: -0.14, y: 0.17 } },
+      /* Beside the hand, on its left */
+      hotspot2: { stand: { x: 0.12, y: -0.13 } },
+      /* Right of the arch hotspot, on the arch */
+      hotspot3: { stand: { x: 0.34, y: 0.28 } }
     }
 
   },

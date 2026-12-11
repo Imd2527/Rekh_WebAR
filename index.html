@@ -987,7 +987,7 @@
 
         class="hotspot"
 
-        position="0.34 0.34 0.08"
+        position="0.20 0.47 0.08"
 
         width="0.12"
         height="0.12"
@@ -1671,10 +1671,10 @@
     role="toolbar"
     aria-label="3D view controls (available when the 3D model is ready)"
   >
-    <button type="button" disabled>Front</button>
-    <button type="button" disabled>Side</button>
-    <button type="button" disabled>Back</button>
-    <button type="button" disabled aria-label="Reset view">Reset</button>
+    <button type="button" data-view="front" disabled>Front</button>
+    <button type="button" data-view="side" disabled>Side</button>
+    <button type="button" data-view="back" disabled>Back</button>
+    <button type="button" data-view="reset" disabled aria-label="Reset view">Reset</button>
   </div>
 
   <div
@@ -1682,11 +1682,11 @@
     role="group"
     aria-label="Artifact version"
   >
-    <button type="button" class="active" disabled>Original artifact</button>
-    <button type="button" disabled>Reconstructed</button>
+    <button type="button" class="active" data-version="original" disabled>Original artifact</button>
+    <button type="button" data-version="reconstructed" disabled>Reconstructed</button>
   </div>
 
-  <p class="viewer-coming">
+  <p class="viewer-coming" id="viewerHint">
     Rotate, zoom, viewing angles and the reconstructed view will open here with the 3D model.
   </p>
 
@@ -1740,6 +1740,10 @@
 
 <script
   src="journey.js">
+</script>
+
+<script
+  src="viewer3d.js">
 </script>
 
 <script

@@ -35,8 +35,7 @@ const RekhGuide = (() => {
   const config = () =>
     (window.RekhArtifact && window.RekhArtifact.guide) || {
       height: 0.28,
-      home: { x: 0.4, y: -0.28 },
-      rail: 0.47,
+      home: { x: -0.27, y: -0.16 },
       speed: 0.55,
       maxSeconds: 2.2,
       stops: {}
@@ -202,8 +201,156 @@ const RekhGuide = (() => {
 
     if (!rig) return;
 
-    rig.object3D.position.set(x, y, 0);
+    const shift = onScreenShift(x, y);
+
+    rig.object3D.position.set(x + shift.x, y + shift.y, 0);
     rig.object3D.rotation.set(0, 0, tilt || 0);
+  }
+
+
+  /* ---------------- Keep the guide on screen ----------------
+
+     On a portrait phone the camera picture is cropped
+     to fill a narrow screen (and many phone cameras send
+     a 4:3 picture, which is cropped even more), so the
+     sides of the artifact are often outside the screen.
+     The bottom of the screen is also covered by the
+     "Artifact found" card, the hint and the story card.
+
+     Each frame, work out which part of the artifact is
+     actually visible and not covered, and nudge the
+     guide (smoothly) so it stays inside that part.
+     Its anchoring to the artifact is unchanged: it is
+     still inside the tracked target and moves with it. */
+
+  const SAFE_TOP_PX = 128;      /* below title + progress pills */
+  const SAFE_SIDE_PX = 10;
+  const SAFE_BOTTOM_GAP_PX = 12;
+
+  let shiftNow = { x: 0, y: 0 };
+
+  /* The visible cards at the bottom of the AR screen
+     (not their full-screen transparent containers) */
+  const BOTTOM_UI = [
+    "#artifactFound .artifact-info",
+    "#hotspotUI .hotspot-hint",
+    "#hotspotInfo"
+  ];
+
+  function bottomLimitPx() {
+
+    let limit = window.innerHeight - SAFE_BOTTOM_GAP_PX;
+
+    BOTTOM_UI.forEach(selector => {
+      const el = document.querySelector(selector);
+      if (!el || el.getClientRects().length === 0) return;
+      const style = getComputedStyle(el);
+      if (style.visibility === "hidden" || Number(style.opacity) === 0) return;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top < limit) {
+        limit = r.top - SAFE_BOTTOM_GAP_PX;
+      }
+    });
+
+    return limit;
+  }
+
+
+  /* Screen point -> point on the target's surface, in
+     target units */
+  function screenToTarget(px, py, scene, target, THREE) {
+
+    const rect = scene.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((px - rect.left) / rect.width) * 2 - 1,
+      -((py - rect.top) / rect.height) * 2 + 1
+    );
+
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, scene.camera);
+
+    const matrix = target.object3D.matrixWorld;
+    const normal = new THREE.Vector3(0, 0, 1)
+      .transformDirection(matrix);
+    const origin = new THREE.Vector3().setFromMatrixPosition(matrix);
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origin);
+
+    const hit = ray.ray.intersectPlane(plane, new THREE.Vector3());
+    if (!hit) return null;
+
+    return target.object3D.worldToLocal(hit);
+  }
+
+
+  function safeArea() {
+
+    const scene = document.getElementById("mindarScene");
+    const target = document.getElementById("vishnuTarget");
+
+    if (
+      !scene || !scene.camera || !scene.canvas ||
+      !target || !target.object3D || !target.object3D.visible
+    ) {
+      return null;
+    }
+
+    const THREE = AFRAME.THREE;
+    scene.camera.updateMatrixWorld();
+    target.object3D.updateMatrixWorld();
+
+    const left = SAFE_SIDE_PX;
+    const right = window.innerWidth - SAFE_SIDE_PX;
+    const top = SAFE_TOP_PX;
+    const bottom = bottomLimitPx();
+
+    if (bottom - top < 60) return null;
+
+    const a = screenToTarget(left, top, scene, target, THREE);
+    const b = screenToTarget(right, bottom, scene, target, THREE);
+
+    if (!a || !b) return null;
+
+    return {
+      minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x),
+      minY: Math.min(a.y, b.y), maxY: Math.max(a.y, b.y)
+    };
+  }
+
+
+  function onScreenShift(x, y) {
+
+    const area = safeArea();
+
+    /* When no part of the artifact is free (e.g. a story
+       card fills the screen), hold the current nudge so
+       the guide does not jump while the card is open */
+    let want = area ? { x: 0, y: 0 } : { ...shiftNow };
+
+    if (area && image) {
+
+      const guideH = (TEST_MODE ? 0.9 : config().height);
+      const guideW = guideH * (image.width / image.height);
+
+      const minX = area.minX + guideW / 2, maxX = area.maxX - guideW / 2;
+      const minY = area.minY, maxY = area.maxY - guideH;
+
+      const cx = minX > maxX ? (area.minX + area.maxX) / 2
+               : Math.min(Math.max(x, minX), maxX);
+      const cy = minY > maxY ? area.minY
+               : Math.min(Math.max(y, minY), maxY);
+
+      want = { x: cx - x, y: cy - y };
+    }
+
+    /* Ease towards the needed shift, so tracking jitter
+       does not make the guide twitch */
+    shiftNow.x += (want.x - shiftNow.x) * 0.25;
+    shiftNow.y += (want.y - shiftNow.y) * 0.25;
+
+    if (Math.abs(shiftNow.x) < 1e-4) shiftNow.x = 0;
+    if (Math.abs(shiftNow.y) < 1e-4) shiftNow.y = 0;
+
+    return shiftNow;
   }
 
 
@@ -225,8 +372,9 @@ const RekhGuide = (() => {
 
   /* ---------------- Movement ---------------- */
 
-  /* The path to a hotspot: along the rail to the stand
-     point, unless the hotspot lists its own via points */
+  /* The path to a hotspot: climb to the stand point's
+     height, then walk across, unless the hotspot lists
+     its own via points */
   function pathTo(id) {
 
     const c = config();
@@ -243,14 +391,10 @@ const RekhGuide = (() => {
 
       stop.via.forEach(p => points.push({ ...p }));
 
-    } else if (typeof c.rail === "number") {
+    } else if (Math.abs(from.y - stand.y) > 0.005) {
 
-      if (Math.abs(from.x - c.rail) > 0.005) {
-        points.push({ x: c.rail, y: from.y });
-      }
-      if (Math.abs(from.y - stand.y) > 0.005) {
-        points.push({ x: c.rail, y: stand.y });
-      }
+      /* Climb up or down first, then walk across */
+      points.push({ x: from.x, y: stand.y });
 
     }
 
@@ -379,18 +523,21 @@ const RekhGuide = (() => {
 
       stepJourney(now);
 
-    } else if (feet && !reduceMotion) {
+    } else if (feet) {
 
       /* Gentle idle sway while standing */
       const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0;
       idlePhase += dt * 1.6;
-      placeRig(feet.x, feet.y, Math.sin(idlePhase) * 0.025);
+      placeRig(
+        feet.x, feet.y,
+        reduceMotion ? 0 : Math.sin(idlePhase) * 0.025
+      );
 
     }
 
     lastTime = now;
 
-    if (journey || (feet && !reduceMotion)) {
+    if (journey || feet) {
       rafId = requestAnimationFrame(loop);
     }
   }
@@ -473,6 +620,13 @@ const RekhGuide = (() => {
           Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1
             ? "yes (" + Math.round((v.x + 1) * 50) + "%, " + Math.round((1 - v.y) * 50) + "%)"
             : "no";
+        const r = scene.canvas.getBoundingClientRect();
+        const top = document.elementFromPoint(
+          r.left + (v.x + 1) / 2 * r.width,
+          r.top + (1 - v.y) / 2 * r.height
+        );
+        out.coveredBy = !top ? "-" :
+          (top === scene.canvas ? "nothing" : (top.id || top.className || top.tagName));
       }
     } catch (error) { /* ignore */ }
 
