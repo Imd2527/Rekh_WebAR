@@ -50,6 +50,13 @@ const RekhGuide = (() => {
   let canvas = null;
   let ready = false;
   let lastError = "";
+  let currentSrc = "";
+  let textureLoaded = false;
+
+  /* ?guidetest: a temporary, very large guide in the
+     middle of the artifact, to prove on a phone that
+     the guide renders at all. Never used normally. */
+  const TEST_MODE = /[?&]guidetest\b/.test(location.search);
 
   /* Where the guide's feet are now (target units) */
   let feet = null;
@@ -152,9 +159,10 @@ const RekhGuide = (() => {
       return false;
     }
 
-    const height = config().height * (canvas.height / image.height);
+    const guideHeight = TEST_MODE ? 0.9 : config().height;
+    const height = guideHeight * (canvas.height / image.height);
     const width = height * (canvas.width / canvas.height);
-    const padY = (GLOW_PAD / image.height) * config().height;
+    const padY = (GLOW_PAD / image.height) * guideHeight;
 
     /* The plane is drawn above the rig, so the rig's
        position is where the feet stand */
@@ -162,36 +170,21 @@ const RekhGuide = (() => {
     plane.setAttribute("height", height);
     plane.object3D.position.set(0, height / 2 - padY, 0.04);
 
-    const mesh = plane.getObject3D("mesh");
+    /* Hand the drawing to A-Frame as an image, exactly
+       the way the hotspot images are loaded, so the
+       guide uses the same proven texture path. A-Frame
+       fires "materialtextureloaded" once it is on the
+       GPU. */
+    const dataUrl = canvas.toDataURL("image/png");
 
-    if (!mesh || !mesh.material) {
-      lastError = "Guide mesh not ready";
-      return false;
+    if (dataUrl !== currentSrc) {
+      currentSrc = dataUrl;
+      textureLoaded = false;
+      plane.setAttribute("material", "src", dataUrl);
     }
-
-    const THREE = AFRAME.THREE;
-
-    if (!mesh.material.map || mesh.material.map.image !== canvas) {
-
-      const texture = new THREE.CanvasTexture(canvas);
-
-      if ("colorSpace" in texture) {
-        texture.colorSpace = THREE.SRGBColorSpace;
-      }
-
-      mesh.material.map = texture;
-      mesh.material.needsUpdate = true;
-
-    } else {
-
-      mesh.material.map.needsUpdate = true;
-
-    }
-
-    mesh.renderOrder = 20;
 
     if (!feet) {
-      feet = { ...config().home };
+      feet = TEST_MODE ? { x: 0, y: -0.45 } : { ...config().home };
     }
     placeRig(feet.x, feet.y, 0);
 
@@ -434,15 +427,40 @@ const RekhGuide = (() => {
 
     const out = {
       imageLoaded: !!image,
-      textureReady: !!(mesh && mesh.material && mesh.material.map),
+      imageSize: image ? image.naturalWidth + "x" + image.naturalHeight : "-",
+      textureReady: !!(mesh && mesh.material && mesh.material.map) && textureLoaded,
       colour: typeof RekhPresence !== "undefined" ? RekhPresence.get().hex : "?",
       targetFound: !!(target && target.object3D && target.object3D.visible),
       guideVisible: !!(plane && plane.object3D && plane.object3D.visible),
       walking: !!journey,
       feet: feet ? feet.x.toFixed(2) + ", " + feet.y.toFixed(2) : "-",
       onScreen: "-",
+      inView: "-",
+      webgl: "-",
+      testMode: TEST_MODE,
       error: lastError
     };
+
+    try {
+      const scene = document.getElementById("mindarScene");
+      const gl = scene && scene.renderer && scene.renderer.getContext();
+      if (gl) {
+        out.webgl =
+          (typeof WebGL2RenderingContext !== "undefined" &&
+           gl instanceof WebGL2RenderingContext) ? "2" : "1";
+      }
+      if (scene && scene.camera && mesh && out.targetFound) {
+        const THREE = AFRAME.THREE;
+        scene.camera.updateMatrixWorld();
+        const frustum = new THREE.Frustum().setFromProjectionMatrix(
+          new THREE.Matrix4().multiplyMatrices(
+            scene.camera.projectionMatrix,
+            scene.camera.matrixWorldInverse
+          )
+        );
+        out.inView = frustum.intersectsObject(mesh) ? "yes" : "no";
+      }
+    } catch (error) { /* ignore */ }
 
     try {
       const scene = document.getElementById("mindarScene");
@@ -464,7 +482,7 @@ const RekhGuide = (() => {
 
   function setupDebugPanel() {
 
-    if (!/[?&]debug\b/.test(location.search)) return;
+    if (!/[?&](debug|guidetest)\b/.test(location.search)) return;
 
     const panel = document.createElement("pre");
     panel.id = "guideDebug";
@@ -474,6 +492,20 @@ const RekhGuide = (() => {
       "background:rgba(0,0,0,.72);color:#fff4e8;" +
       "font:11px/1.35 monospace;pointer-events:none;white-space:pre-wrap";
     document.body.appendChild(panel);
+
+    /* A small copy of the drawn guide texture, to show
+       on the phone that the image and colour are ready
+       (diagnostic only) */
+    const thumb = document.createElement("img");
+    thumb.id = "guideDebugThumb";
+    thumb.alt = "";
+    thumb.style.cssText =
+      "position:fixed;right:8px;bottom:8px;z-index:9999;width:40px;" +
+      "background:rgba(0,0,0,.6);border-radius:6px;pointer-events:none";
+    document.body.appendChild(thumb);
+    setInterval(() => {
+      if (currentSrc && thumb.src !== currentSrc) thumb.src = currentSrc;
+    }, 800);
 
     setInterval(() => {
       const s = status();
@@ -520,13 +552,29 @@ const RekhGuide = (() => {
       plane.addEventListener("loaded", refresh, { once: true });
     }
 
+    plane.addEventListener("materialtextureloaded", () => {
+      textureLoaded = true;
+      console.log("WARLI GUIDE TEXTURE READY");
+    });
+
+    plane.addEventListener("materialtextureloaderror", () => {
+      lastError = "Guide texture failed to load";
+      console.error(lastError);
+    });
+
     /* Each time the artifact is found, make sure the
-       guide's texture and colour are in place. */
+       guide's texture and colour are in place. MindAR
+       hides the whole target (and so the guide) when the
+       artifact is lost, and shows it again when found. */
     const target = document.getElementById("vishnuTarget");
     if (target) {
       target.addEventListener("targetFound", () => {
         refresh();
         startLoop();
+        console.log("WARLI GUIDE SHOWN WITH ARTIFACT");
+      });
+      target.addEventListener("targetLost", () => {
+        console.log("WARLI GUIDE HIDDEN WITH ARTIFACT");
       });
     }
 

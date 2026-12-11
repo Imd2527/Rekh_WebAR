@@ -118,6 +118,12 @@
       );
     },
 
+    get(artifactId) {
+      return readJourney().find(
+        entry => entry.artifactId === artifactId
+      ) || null;
+    },
+
     /* Saves the current artifact. Returns
        { saved: true, updated: boolean }. */
 
@@ -356,7 +362,14 @@
         revisit.type = "button";
         revisit.className = "journey-revisit";
         revisit.textContent = "Revisit";
-        revisit.addEventListener("click", revisitArtifact);
+        revisit.dataset.artifactId = entry.artifactId;
+        revisit.setAttribute(
+          "aria-label",
+          "Revisit " + entry.name + " in the 3D viewer"
+        );
+        revisit.addEventListener("click", () =>
+          revisitArtifact(entry.artifactId)
+        );
 
         body.append(name, origin, meta, guide, revisit);
         card.append(thumb, body);
@@ -375,9 +388,14 @@
     showScreen("library");
   }
 
-  function revisitArtifact() {
+  /* Revisit opens the saved artifact in the 3D viewer.
+     It never starts the camera or AR scanning: the
+     visitor does not need the physical artifact. */
+  function revisitArtifact(artifactId) {
     if (typeof triggerHaptic === "function") triggerHaptic(20);
-    continueSetup();
+    if (window.RekhViewer) {
+      RekhViewer.open(artifactId);
+    }
   }
 
 

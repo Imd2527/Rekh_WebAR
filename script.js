@@ -165,6 +165,10 @@ let targetListenersAttached = false;
 
 function continueSetup() {
 
+  if (window.RekhViewer) {
+    RekhViewer.returnStoryCardToAR();
+  }
+
   showScreen("arScreen");
 
   setTimeout(() => {
@@ -902,6 +906,34 @@ function openHotspotStory(id) {
     id
   );
 
+  showStoryCard(id);
+
+
+  /* Count this hotspot as explored (only once) */
+
+  if (typeof RekhProgress !== "undefined") {
+
+    RekhProgress.mark(id);
+
+    updateHotspotAppearance(id);
+
+    if (window.RekhJourneyUI) {
+      RekhJourneyUI.renderProgress();
+    }
+
+  }
+
+}
+
+
+/* =====================================================
+   SHOW A STORY CARD
+   Fills and opens the story card with one story's
+   text and media. Used in AR and in the 3D viewer.
+===================================================== */
+
+function showStoryCard(id) {
+
 
   const data =
     hotspotData[id];
@@ -1046,21 +1078,6 @@ function openHotspotStory(id) {
   loadStoryVisual(data.visual);
 
   prepareStoryAudio(data.audio);
-
-
-  /* Count this hotspot as explored (only once) */
-
-  if (typeof RekhProgress !== "undefined") {
-
-    RekhProgress.mark(id);
-
-    updateHotspotAppearance(id);
-
-    if (window.RekhJourneyUI) {
-      RekhJourneyUI.renderProgress();
-    }
-
-  }
 
 }
 

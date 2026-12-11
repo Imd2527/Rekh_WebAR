@@ -29,6 +29,16 @@ window.RekhArtifact = {
 
   thumbnail: "assets/images/Vishnu_Artifact.png",
 
+  /* 3D model for the saved-artifact viewer. Leave null
+     until a verified model of THIS artifact exists
+     (see docs/3D_MODEL_ASSESSMENT.md). The unrelated
+     visnu_lokesvara17mb.glb and the AI-generated
+     Tripo .usdz must not be used here.
+     Example once ready:
+       model: { src: "assets/models/shri-vishnu.glb",
+                verified: true } */
+  model: null,
+
   /* Warli guide in AR. Positions are in target units:
      the target image is 1 unit wide, centred on 0,
      x to the right, y up (top edge y = +0.636).

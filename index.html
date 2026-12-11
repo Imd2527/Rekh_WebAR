@@ -909,9 +909,7 @@
           material="
             shader: flat;
             transparent: true;
-            alphaTest: 0.02;
-            depthTest: false;
-            depthWrite: false;
+            alphaTest: 0.01;
             side: double;
           "
         ></a-plane>
@@ -1600,6 +1598,126 @@
 
 
 <!-- =====================================================
+     SAVED ARTIFACT VIEWER (Revisit from My Museum Journey)
+     Opens without the camera or AR scanning.
+===================================================== -->
+
+<section
+  id="artifactViewer"
+  class="screen viewer-screen"
+  aria-labelledby="viewerTitle"
+>
+
+  <header class="viewer-top">
+
+    <button
+      type="button"
+      class="top-back"
+      onclick="RekhViewer.close()"
+      aria-label="Back to My Museum Journey"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+
+    <div class="viewer-heading">
+      <span class="viewer-brand">Rekh</span>
+      <h1 id="viewerTitle">Shri Vishnu</h1>
+      <p id="viewerOrigin">South India, 17th Century A.D.</p>
+    </div>
+
+    <span class="library-top-spacer"></span>
+
+  </header>
+
+
+  <!-- 3D stage. Shows the model once a verified one is
+       set in stories.js; until then, the photograph and
+       an "in preparation" note. -->
+
+  <div
+    id="viewerStage"
+    class="viewer-stage"
+  >
+
+    <div class="viewer-placeholder">
+
+      <img
+        src="assets/images/Vishnu_Artifact.png"
+        alt="Photograph of the Shri Vishnu artifact"
+      >
+
+      <div class="viewer-placeholder-note" role="note">
+        <strong>3D model in preparation</strong>
+        <span>The interactive 3D model of this artifact is being prepared. This is a photograph of the artifact.</span>
+      </div>
+
+    </div>
+
+    <div
+      id="viewerGuide"
+      class="viewer-guide"
+      aria-hidden="true"
+    ></div>
+
+  </div>
+
+
+  <!-- Controls for the 3D model (active once the
+       verified model is added) -->
+
+  <div
+    id="viewerToolbar"
+    class="viewer-toolbar"
+    role="toolbar"
+    aria-label="3D view controls (available when the 3D model is ready)"
+  >
+    <button type="button" disabled>Front</button>
+    <button type="button" disabled>Side</button>
+    <button type="button" disabled>Back</button>
+    <button type="button" disabled aria-label="Reset view">Reset</button>
+  </div>
+
+  <div
+    class="viewer-segment"
+    role="group"
+    aria-label="Artifact version"
+  >
+    <button type="button" class="active" disabled>Original artifact</button>
+    <button type="button" disabled>Reconstructed</button>
+  </div>
+
+  <p class="viewer-coming">
+    Rotate, zoom, viewing angles and the reconstructed view will open here with the 3D model.
+  </p>
+
+
+  <!-- Saved journey -->
+
+  <section class="viewer-journey" aria-label="Your saved journey">
+
+    <div class="viewer-journey-meta">
+      <span id="viewerProgress">3/3 stories explored</span>
+      <span id="viewerDate"></span>
+      <span class="viewer-guide-chip">
+        <span id="viewerGuideDot" class="journey-guide-dot"></span>
+        <span id="viewerGuideName">Guide</span>
+      </span>
+    </div>
+
+    <h2>Stories from this artifact</h2>
+
+    <div
+      id="viewerStories"
+      class="viewer-stories"
+    ></div>
+
+  </section>
+
+</section>
+
+
+
+<!-- =====================================================
      JAVASCRIPT
 ===================================================== -->
 
@@ -1622,6 +1740,10 @@
 
 <script
   src="journey.js">
+</script>
+
+<script
+  src="viewer.js">
 </script>
 
 
