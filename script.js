@@ -139,16 +139,12 @@ function toggleSetting(button) {
    HAPTIC
 ===================================================== */
 
+/* Vibrates only when the visitor has haptic feedback on
+   and the browser supports it (see settings.js). */
 function triggerHaptic(duration = 20) {
 
-  if ("vibrate" in navigator) {
-
-    try {
-      navigator.vibrate(duration);
-    } catch (error) {
-      console.log("Haptic feedback unavailable");
-    }
-
+  if (window.RekhSettings) {
+    RekhSettings.vibrate(duration);
   }
 
 }
@@ -908,6 +904,8 @@ function openHotspotStory(id) {
 
   showStoryCard(id);
 
+  triggerHaptic(15);
+
 
   /* Count this hotspot as explored (only once) */
 
@@ -998,6 +996,12 @@ function showStoryCard(id) {
   if (description) {
     description.textContent =
       data.description;
+
+    /* Captions follow the narration sentence by sentence
+       (see story-a11y.js) */
+    if (window.RekhStoryA11y) {
+      RekhStoryA11y.setStory(id, data);
+    }
   }
 
 
@@ -1368,6 +1372,15 @@ function toggleStoryAudio() {
 
 
   triggerHaptic(20);
+
+
+  /* Audio switched off in Accessibility: never start the
+     narration */
+  if (window.RekhSettings && !RekhSettings.get("audio")) {
+    audio.pause();
+    if (window.RekhStoryA11y) RekhStoryA11y.showAudioOffNotice();
+    return;
+  }
 
 
   if (audio.paused) {

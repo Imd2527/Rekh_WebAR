@@ -44,6 +44,34 @@ The optimisation step is `tools/build-model.mjs` (gltf-transform 4, meshoptimize
 
 The result is **4.6 MB**, down from 17.8 MB.
 
+## Texture and material refinement (v2)
+
+![Left to right: photograph; previous model (v1); refined model (v2) from the front; refined model from the side](images/texture_refinement.jpg)
+
+**Why the v1 model looked wrong.** The geometry and UVs were fine, and all textures loaded in the browser. The problems were in the AI texture and in my first conversion:
+
+- **Patchwork colour.** The source base-colour texture (4096², `…_basecolor.JPEG`) is made of orange patches and blue-grey patches. The blue-grey is the museum wall from the photograph, projected onto the stone. Its average colour is RGB 125/101/84 (CIE L\*a\*b\* lightness 48). The stone in the photograph averages RGB 71/54/42 (lightness 24).
+- **Gloss.** The source roughness map averages 0.67, a semi-gloss value. v1 dropped that map and set roughness to 0.88 everywhere.
+- **Flat lighting.** A strong ambient fill and a key light fixed to the world washed out the relief when the model was turned.
+- There was no loss in conversion beyond the planned reduction to 2048². The source has no detail finer than what is now shown. It never had the pitted, granular surface of the real stone: neither the AI geometry nor its normal map contains it.
+
+**What changed. Geometry and UVs are untouched; the same mesh is used.**
+
+1. **Colour calibration** (`tools/grade-texture.py`), done in CIE L\*a\*b\*:
+   - The lightness of every pixel is mapped linearly to mean 38 and 1.25× contrast. This keeps every local light/dark variation, so no carving or damage is added.
+   - The colour (a\*, b\*) of every pixel is pulled 70% towards the photograph's stone colour. This removes the blue wall patches and the orange patchwork, and keeps 30% of the original variation.
+   - The target lightness (38) sits between the texture and the photograph. A base colour is a surface colour before lighting; matching the dim photograph exactly would render the stone almost black.
+2. **Matte surface** (`tools/retexture-model.mjs`): the source roughness map is added back, remapped from 0.6–0.7 to 0.80–1.00. Metallic is 0.
+3. **Lighting** (`viewer3d.js`):
+   - Softer fill.
+   - A warm key light that stays above-left of the visitor's viewpoint, so the relief always casts readable shading from any angle.
+4. **Files:**
+   - The previous model is kept as `assets/models/backup/shri-vishnu-ai-approximation-v1.glb`.
+   - The original supplied file is kept as `assets/models/source/ancient_vishnu_statue_3d_model.usdz`.
+   - The new model is 4.7 MB: 2048² base colour and normal maps, 1024² roughness map.
+
+**Limit.** The surface now reads as matte, earthy stone. It is still smoother than the real stone, because the source contains no granular detail. Adding a generic stone texture would invent surface detail, so it was not done. A photogrammetry capture would supply the real surface.
+
 ## How it is connected
 
 `stories.js` sets:
@@ -54,7 +82,7 @@ model: {
   verified: false,          // AI approximation, not a scan
   note: "AI-generated approximation …",
   reconstructedSrc: null,   // no reconstruction exists yet
-  points: { hotspot1: [0, 0.765, 0.062], hotspot2: [0.13, 0.48, -0.006], hotspot3: [0.10, 0.93, -0.039] }
+  points: { hotspot1: [0, 0.775, 0.1], hotspot2: [0.13, 0.48, -0.006], hotspot3: [0.10, 0.93, -0.039] }
 }
 ```
 
@@ -88,10 +116,10 @@ The phone and desktop runs checked loading, drawing, the disclosure note, rotati
 ## Limitations, and what would improve it
 
 - **The model is an approximation.** For a faithful record, a photogrammetry or LiDAR capture of the real object is needed: about 80–200 photos all around it, or a scan by the museum. Set `verified: true` only for such a capture. The disclosure note is then hidden automatically.
-- **There is no "Reconstructed" view.** A restoration needs:
+- **There is no "Reconstructed" view.** The candidate supplied in `visnu-lokesvara.zip` is a different sculpture; see `docs/RECONSTRUCTION_CANDIDATE.md`. A restoration needs:
   - the museum's catalogue entry;
   - comparable, documented South Indian sthanaka Vishnu stelae;
   - a curator's note on the damaged attributes.
 
   It should be modelled as separate pieces and labelled as interpretive. Without these sources, any restored version would be speculation, so none is shown.
-- The colour cast and the invented objects come from the AI generation. They cannot be removed without re-modelling, and that would be further invention.
+- The colour cast has been corrected (v2, above). The invented objects (the sword-like object and bar between the legs, the flat back) come from the AI geometry. They cannot be removed without re-modelling, and that would be further invention.

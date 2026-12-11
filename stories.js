@@ -51,7 +51,7 @@ window.RekhArtifact = {
     note: "AI-generated approximation of the artifact, made from a photograph. Its shape is close to the original, but some details (the face, the object between the legs, the back) are invented and are not accurate.",
     reconstructedSrc: null,
     points: {
-      hotspot1: [0, 0.765, 0.062],
+      hotspot1: [0, 0.775, 0.1],
       hotspot2: [0.13, 0.48, -0.006],
       hotspot3: [0.10, 0.93, -0.039]
     }
@@ -134,6 +134,13 @@ window.RekhArtifact = {
         "The objects held in Vishnu's hands are symbols of his divine power. His attributes, traditionally including the conch and discus, represent the preservation of cosmic order and the protection of the universe.",
 
       audio: "assets/audio/Audio2_Hand.mp3",
+
+      /* Sentence timing measured from the narration's pause
+         at 3.9–4.3 s */
+      captions: [
+        { start: 0, text: "The objects held in Vishnu's hands are symbols of his divine power." },
+        { start: 4.1, text: "His attributes, traditionally including the conch and discus, represent the preservation of cosmic order and the protection of the universe." }
+      ],
 
       visual: {
         type: "video",

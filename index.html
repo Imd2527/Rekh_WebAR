@@ -50,6 +50,9 @@
     href="style.css"
   >
 
+  <!-- Accessibility settings: applied before the page paints -->
+  <script src="settings.js"></script>
+
 </head>
 
 
@@ -578,19 +581,23 @@
       </div>
 
 
-      <button
-        type="button"
-        class="language-selector"
-      >
-
-        English
-
-        <img
-          src="assets/images/LanguageTranslateIcon.png"
-          alt=""
+      <div class="language-wrap">
+        <button
+          type="button"
+          class="language-selector"
+          id="languageToggle"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-label="Language"
         >
-
-      </button>
+          <span id="languageCurrent">English</span>
+          <img
+            src="assets/images/LanguageTranslateIcon.png"
+            alt=""
+          >
+        </button>
+        <div id="languageMenu" class="language-menu" role="menu" aria-label="Choose language" hidden></div>
+      </div>
 
     </div>
 
@@ -619,27 +626,10 @@
       </div>
 
 
-      <div class="text-size-selector">
-
-        <button
-          type="button"
-        >
-          A
-        </button>
-
-        <button
-          type="button"
-          class="selected"
-        >
-          A
-        </button>
-
-        <button
-          type="button"
-        >
-          A
-        </button>
-
+      <div class="text-size-selector" role="group" aria-label="Text size">
+        <button type="button" data-size="small" aria-label="Smaller text">A</button>
+        <button type="button" data-size="default" aria-label="Default text size">A</button>
+        <button type="button" data-size="large" aria-label="Larger text">A</button>
       </div>
 
     </div>
@@ -671,8 +661,9 @@
 
       <button
         type="button"
-        class="toggle active"
-        onclick="toggleSetting(this)"
+        class="toggle"
+        data-setting="audio"
+        aria-label="Audio"
       >
 
         <span></span>
@@ -708,8 +699,9 @@
 
       <button
         type="button"
-        class="toggle active"
-        onclick="toggleSetting(this)"
+        class="toggle"
+        data-setting="captions"
+        aria-label="Captions"
       >
 
         <span></span>
@@ -746,7 +738,8 @@
       <button
         type="button"
         class="toggle"
-        onclick="toggleSetting(this)"
+        data-setting="highContrast"
+        aria-label="High contrast"
       >
 
         <span></span>
@@ -773,7 +766,7 @@
           Haptic feedback
         </h2>
 
-        <p>
+        <p id="hapticsNote">
           Gentle vibrations
         </p>
 
@@ -782,8 +775,9 @@
 
       <button
         type="button"
-        class="toggle active"
-        onclick="toggleSetting(this)"
+        class="toggle"
+        data-setting="haptics"
+        aria-label="Haptic feedback"
       >
 
         <span></span>
@@ -1462,6 +1456,10 @@
 
     </div>
 
+    <p id="audioOffNotice" class="audio-off-notice" role="status" hidden>
+      Audio is off. Turn it on in Accessibility to hear this story.
+    </p>
+
 
 
     <!-- =================================================
@@ -1488,6 +1486,7 @@
       </div>
 
 
+      <span id="captionLive" class="visually-hidden" aria-live="polite"></span>
       <p id="hotspotDescription">
         The calm face and elaborate crown
         give Vishnu a composed, authoritative
@@ -1730,6 +1729,10 @@
 
 <script
   src="script.js">
+</script>
+
+<script
+  src="story-a11y.js">
 </script>
 
 <script

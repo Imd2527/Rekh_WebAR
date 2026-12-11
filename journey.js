@@ -233,6 +233,10 @@
 
     if (!sheet) return;
 
+    /* A short double pulse marks the completed exploration
+       (only with haptic feedback on, where supported) */
+    if (window.RekhSettings) RekhSettings.vibrate([30, 60, 30]);
+
     const saveButton =
       document.getElementById("saveJourneyButton");
 

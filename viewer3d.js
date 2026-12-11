@@ -30,6 +30,8 @@ const RekhModelViewer = (() => {
   let THREE = null;
   let stage = null, canvas = null, renderer = null, scene = null, camera = null;
   let pointsLayer = null;
+  let keyLight = null;
+  const KEY_OFFSET = [-0.55, 0.75, 0.35];  /* in view space: left, up, towards viewer */
   let models = { original: null, reconstructed: null };
   let current = "original";
   let modelConfig = null;
@@ -80,12 +82,17 @@ const RekhModelViewer = (() => {
 
     scene = new THREE.Scene();
 
-    scene.add(new THREE.HemisphereLight(0xfff4e8, 0x3b240d, 1.5));
-    const key = new THREE.DirectionalLight(0xfff1df, 1.6);
-    key.position.set(1.5, 2.5, 3);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0xd8c85e, 0.5);
-    rim.position.set(-2, 1, -2);
+    /* Museum-style lighting: a soft fill plus a warm key
+       light that stays above and to the left of the
+       visitor's viewpoint, so the carved relief always
+       casts readable shading, whichever way the model is
+       turned. */
+    scene.add(new THREE.HemisphereLight(0xfff1e0, 0x2a1a0c, 0.85));
+    keyLight = new THREE.DirectionalLight(0xffe9cf, 2.3);
+    scene.add(keyLight);
+    scene.add(keyLight.target);
+    const rim = new THREE.DirectionalLight(0xd8c85e, 0.35);
+    rim.position.set(2, 1, -2);
     scene.add(rim);
 
     camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
@@ -159,7 +166,7 @@ const RekhModelViewer = (() => {
     if (canvas && canvas.parentElement) canvas.parentElement.removeChild(canvas);
     if (pointsLayer && pointsLayer.parentElement) pointsLayer.parentElement.removeChild(pointsLayer);
 
-    renderer = scene = camera = canvas = pointsLayer = null;
+    renderer = scene = camera = canvas = pointsLayer = keyLight = null;
     models = { original: null, reconstructed: null };
     current = "original";
     activePoint = null;
@@ -457,6 +464,13 @@ const RekhModelViewer = (() => {
       now.tz + now.dist * sinPhi * Math.cos(now.theta)
     );
     camera.lookAt(now.tx, now.ty, now.tz);
+
+    if (keyLight) {
+      const o = new THREE.Vector3().fromArray(KEY_OFFSET)
+        .multiplyScalar(now.dist).applyQuaternion(camera.quaternion);
+      keyLight.position.copy(camera.position).add(o);
+      keyLight.target.position.set(now.tx, now.ty, now.tz);
+    }
 
     renderer.render(scene, camera);
     updatePoints();
