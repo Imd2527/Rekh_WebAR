@@ -268,10 +268,83 @@
       type="button"
       id="setupContinue"
       class="setup-continue"
-      onclick="continueSetup()"
+      onclick="showScreen('presence')"
     >
       Continue
     </button>
+
+  </div>
+
+</section>
+
+
+
+<!-- =====================================================
+     CHOOSE YOUR PRESENCE
+===================================================== -->
+
+<section
+  id="presence"
+  class="screen presence-screen"
+>
+
+  <button
+    type="button"
+    class="top-back"
+    onclick="showScreen('setup')"
+    aria-label="Back"
+  >
+    ←
+  </button>
+
+
+  <div class="presence-content">
+
+    <h1 id="presenceTitle">
+      Choose Your Presence
+    </h1>
+
+    <p>
+      Select a colour to represent you
+      throughout the AR experience.
+    </p>
+
+
+    <!-- The original Warli guide. Colour is applied
+         as a glow around it, never as a redraw. -->
+
+    <div class="presence-stage">
+
+      <img
+        id="presenceGuide"
+        class="warli-guide"
+        src="assets/images/WarliGuide.png"
+        alt="Your Warli guide"
+        width="72"
+        height="151"
+      >
+
+    </div>
+
+
+    <div class="presence-tray">
+
+      <div
+        id="presenceSwatches"
+        class="presence-swatches"
+        role="radiogroup"
+        aria-labelledby="presenceTitle"
+      ></div>
+
+      <button
+        type="button"
+        class="presence-start"
+        onclick="startExperienceFromPresence()"
+      >
+        Start Experience →
+      </button>
+
+    </div>
 
   </div>
 
@@ -1167,6 +1240,10 @@
 
 <script
   src="script.js">
+</script>
+
+<script
+  src="presence.js">
 </script>
 
 
